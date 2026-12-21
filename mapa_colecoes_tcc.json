@@ -698,5 +698,20 @@
         "curso": "TCC Regimento (CIT/CTS/ARA)",
         "setSpec": "col_123456789_187247",
         "handle": "123456789/187247"
+    },
+    {
+        "curso": "TCC Especialização - Literaturas Africanas de Língua Portuguesa e Afro-brasileira",
+        "setSpec": "col_123456789_277788",
+        "handle": "123456789/277788"
+    },
+    {
+        "curso": "TCC Portarias 2016 (FQM/CTS/ARA)",
+        "setSpec": "col_123456789_176578",
+        "handle": "123456789/176578"
+    },
+    {
+        "curso": "TCC Portarias 2020 (FQM/CTS/ARA)",
+        "setSpec": "col_123456789_204592",
+        "handle": "123456789/204592"
     }
 ]
