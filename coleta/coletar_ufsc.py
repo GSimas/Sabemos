@@ -17,6 +17,7 @@ Uso:
   python coleta/coletar_ufsc.py --reclassificar-tccs   # uma vez: tipo próprio para os TCCs da base
   python coleta/coletar_ufsc.py --preencher-arquivos             # uma vez: PDF dos registros já coletados
   python coleta/coletar_ufsc.py --preencher-arquivos --via-rest # o que o índice OAI não expõe
+  python coleta/coletar_ufsc.py --rebuscar-resumos              # troca o resumo em inglês pelo português
   python coleta/coletar_ufsc.py --remover-ausentes              # tira da base o handle que sumiu do repositório
 """
 import argparse
@@ -44,6 +45,11 @@ ARQ_PROGRAMAS, ARQ_MAPA_TCC = RAIZ / 'programas_ufsc.json', RAIZ / 'mapa_colecoe
 PADRAO_LOTE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{6}Z\.json\.gz$')
 # Nome fora do padrão de lote de propósito: `lotes_existentes` o ignora.
 CACHE_REST = PASTA_COLETAS / 'arquivos-rest.json.gz'
+ARQ_STOPWORDS, _LISTAS = RAIZ / 'ecograd-web' / 'src' / 'data' / 'stopwords-nuvem.json', None
+
+# O mesmo piso de `RESUMO_MINIMO` do app: abaixo disso não há o que ler.
+RESUMO_MINIMO = 200
+NOTA_CATALOGACAO = re.compile(r'\s*(tese|disserta|tcc|trabalho|monografia|relat).{0,80}?[-–]\s*universidade federal de santa catarina', re.I | re.S)
 
 OAI = 'https://repositorio.ufsc.br/oai/request'
 REST = 'https://repositorio.ufsc.br/rest'
@@ -174,9 +180,30 @@ def limpar_meta(meta):
     return {k: [v for v in vs if v] for k, vs in (meta or {}).items()}
 
 
+def idioma(texto):
+    """'pt', 'en' ou 'es'; None na dúvida (texto curto ou bilíngue). Mesma regra e mesmas listas de
+    `detectarIdioma`, em ecograd-web/src/lib/idioma.ts."""
+    global _LISTAS
+    if _LISTAS is None:
+        listas = json.loads(ARQ_STOPWORDS.read_text(encoding='utf-8'))
+        _LISTAS = {i: frozenset(listas[i]) for i in ('pt', 'en', 'es')}
+    palavras = re.findall(r'[^\W\d_]+', (texto or '').lower())
+    if len(palavras) < 8:
+        return None
+    (n1, primeiro), (n2, _), _ = sorted(((sum(p in l for p in palavras), i) for i, l in _LISTAS.items()), reverse=True)
+    return primeiro if n1 and n1 >= 1.5 * n2 else None
+
+
+def escolher_resumo(descricoes):
+    """O resumo entre os `dc:description` do item, que misturam nota de catalogação, resumo e abstract
+    sem dizer o idioma: o português primeiro; depois o que não for só inglês; por fim, o mais longo."""
+    resumos = [d for d in descricoes if len(d) >= RESUMO_MINIMO and not NOTA_CATALOGACAO.match(d)]
+    ordem = {'pt': 2, 'en': 0}
+    return max(resumos or descricoes, key=lambda d: (ordem.get(idioma(d), 1), len(d)) if resumos else len(d), default='')
+
+
 def registro_dspace(meta, colecao, nivel, handle, arquivos=()):
     contrib = [normalizar_nome(c) for c in meta.get('contributor', []) if 'ufsc' not in c.lower() and 'universidade' not in c.lower()]
-    descricoes = meta.get('description', [])
     return {
         'titulo': (meta.get('title') or [''])[0].strip(),
         'nivel_academico': nivel,
@@ -185,7 +212,7 @@ def registro_dspace(meta, colecao, nivel, handle, arquivos=()):
         'co_orientadores': contrib[1:],
         'palavras_chave': sorted({p for p in map(normalizar_palavra_chave, meta.get('subject', [])) if p}),
         'ano': extrair_melhor_ano(meta.get('date', [])),
-        'resumo': max(descricoes, key=len) if descricoes else '',
+        'resumo': escolher_resumo(meta.get('description', [])),
         'programa_origem': colecao,
         'url': next((i for i in meta.get('identifier', []) if str(i).startswith('http')), f'https://repositorio.ufsc.br/handle/{handle}'),
         'fonte': 'dspace',
@@ -636,6 +663,63 @@ def preencher_arquivos_rest(trabalhadores=6):
     return 0
 
 
+def descricoes_dos_handles(alvo, sets, trabalhadores=6):
+    """handle → `dc:description` do item. Lista as coleções inteiras (100 itens por pedido) e só pede um
+    a um o que não apareceu nelas. Poucos trabalhadores de propósito: o repositório é de terceiros."""
+    from sickle import Sickle
+    from sickle.oaiexceptions import OAIError
+    cliente = lambda: Sickle(OAI, max_retries=3, timeout=(15, 60), headers=AGENTE)
+
+    def da_colecao(spec):
+        try:
+            return {h: limpar_meta(i.metadata).get('description', []) for i in cliente().ListRecords(metadataPrefix='oai_dc', set=spec)
+                    if not i.header.deleted and (h := handle_de(i.header.identifier)) in alvo}
+        except OAIError:
+            return {}
+
+    def do_item(handle):
+        try:
+            item = cliente().GetRecord(metadataPrefix='oai_dc', identifier=f'oai:repositorio.ufsc.br:{handle}')
+            return {} if item.header.deleted else {handle: limpar_meta(item.metadata).get('description', [])}
+        except OAIError:
+            return {}
+
+    achados = {}
+    with ThreadPoolExecutor(max_workers=trabalhadores) as pool:
+        for parte in pool.map(da_colecao, sorted(sets)):
+            achados.update(parte)
+        print(f'{len(achados)} de {len(alvo)} itens achados em {len(sets)} coleções.', flush=True)
+        for parte in pool.map(do_item, sorted(alvo - set(achados))):
+            achados.update(parte)
+    return achados
+
+
+def rebuscar_resumos():
+    """Grava um lote que troca o resumo em inglês pelo português, quando o repositório o tem.
+
+    Só o campo `resumo` muda. O lote leva todos os registros de cada handle, porque ele substitui
+    os anteriores por handle (`aplicar_coletas`)."""
+    bases = aplicar_coletas({'ppg': ler_gz(ARQ_PPG), 'tcc': ler_gz(ARQ_TCC)}, lotes_existentes())
+    em_ingles = [r for r in bases['ppg'] + bases['tcc'] if idioma(r.get('resumo')) == 'en' and handle_de(r.get('url'))]
+    alvo = {handle_de(r['url']) for r in em_ingles}
+    spec_de = {**ler_json(ARQ_PROGRAMAS), **{m['curso']: m['setSpec'] for m in ler_json(ARQ_MAPA_TCC)}}
+    sets = {spec_de[r['programa_origem']] for r in em_ingles if r['programa_origem'] in spec_de}
+    print(f'{len(em_ingles)} registros com resumo em inglês ({len(alvo)} itens).', flush=True)
+    achados = descricoes_dos_handles(alvo, sets)
+    novos = {h: novo for h, ds in achados.items() if idioma(novo := escolher_resumo(ds)) != 'en' and len(novo) >= RESUMO_MINIMO}
+    print(f'{len(novos)} com resumo em português; {len(achados) - len(novos)} só têm inglês na fonte; '
+          f'{len(alvo) - len(achados)} fora do índice OAI.')
+    if not novos:
+        return 0
+    lote = {tipo: [{**r, 'resumo': novos[h]} for r in bases[tipo] if (h := handle_de(r.get('url'))) in novos] for tipo in ('ppg', 'tcc')}
+    agora = dt.datetime.now(dt.timezone.utc)
+    caminho = PASTA_COLETAS / f"{agora.strftime('%Y-%m-%dT%H%M%SZ')}.json.gz"
+    gravar_gz(caminho, {'schema': 1, 'fonte': 'dspace', 'desde': agora.date().isoformat(),
+                        'coletado_em': agora.isoformat(timespec='seconds'), **lote, 'removidos': []})
+    print(f"{len(lote['ppg']) + len(lote['tcc'])} registros; lote {caminho.name} gravado.")
+    return 0
+
+
 def item_ausente(handle, sessao):
     """O repositório confirma que o handle não resolve mais.
 
@@ -715,12 +799,16 @@ def main(argv=None):
                         help='uma vez: grava o PDF dos registros já coletados (varre o índice OAI inteiro, minutos)')
     parser.add_argument('--remover-ausentes', action='store_true',
                         help='grava um lote removendo os registros cujo handle não resolve mais no repositório')
+    parser.add_argument('--rebuscar-resumos', action='store_true',
+                        help='grava um lote trocando o resumo em inglês pelo português, quando o repositório o tem')
     parser.add_argument('--via-rest', action='store_true',
                         help='com --preencher-arquivos: alcança pela API REST o que o índice OAI não expõe '
                              '(uma requisição por item, horas; retoma de onde parou)')
     args = parser.parse_args(argv)
     if args.reclassificar_tccs:
         return reclassificar_tccs()
+    if args.rebuscar_resumos:
+        return rebuscar_resumos()
     if args.remover_ausentes:
         return remover_ausentes()
     if args.preencher_arquivos:

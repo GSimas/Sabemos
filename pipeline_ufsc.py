@@ -13,6 +13,7 @@ import difflib
 import time
 from neo4j import GraphDatabase
 
+from coleta.coletar_ufsc import escolher_resumo
 from app_config import get_gemini_api_key, get_neo4j_credentials
 from gemini_utils import DEFAULT_TEXT_MODELS, generate_content, response_text
 
@@ -201,8 +202,7 @@ def realizar_extracao(set_spec, nome_prog=""):
             orientador = contrib[0] if len(contrib) > 0 else None
             co_orientadores = contrib[1:] if len(contrib) > 1 else []
             pks = list(set([normalizar_palavra_chave(pk) for pk in meta.get('subject', []) if pk]))
-            descricoes = meta.get('description', [])
-            resumo = max(descricoes, key=len) if descricoes else ""
+            resumo = escolher_resumo(meta.get('description') or [])
             
             identificadores = meta.get('identifier', [])
             url_doc = next((link for link in identificadores if str(link).startswith('http')), "")

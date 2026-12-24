@@ -36,6 +36,21 @@ class RegrasDeColeta(unittest.TestCase):
         self.assertEqual(c.registros_do_item(sem_programa, ['col_1_99'], nomes, catalogo, '1/6'), [])
         self.assertEqual(catalogo.novas, [])
 
+    def test_resumo_em_portugues_vence_o_abstract_mais_longo(self):
+        nota = 'Tese (doutorado) - Universidade Federal de Santa Catarina, Centro de Ciências da Educação, Programa de Pós-Graduação em Educação, Florianópolis, 2025. ' + 'Inclui referências e anexos da pesquisa. ' * 4
+        pt = 'A tese objetiva compreender os aspectos da constituição da intelectualidade negra no Sul do país, por meio da trajetória de vida. ' * 3
+        en = 'Abstract: The thesis aims to understand the aspects of the constitution of the black intelligentsia in the south of the country. ' * 5
+        es = 'La tesis busca comprender los aspectos de la constitución de la intelectualidad negra en el sur del país y las formas del trabajo. ' * 6
+        bilingue = pt + en[:len(pt)]
+        self.assertEqual([c.idioma(t) for t in (pt, en, es, bilingue, 'curto')], ['pt', 'en', 'es', None, None])
+        self.assertEqual(c.escolher_resumo([nota, pt, en, es]), pt)
+        self.assertEqual(c.escolher_resumo([en, bilingue]), bilingue)   # bilíngue num campo só: tem o português
+        self.assertEqual(c.escolher_resumo([nota, en]), en)             # só inglês: melhor que a nota
+        self.assertEqual(c.escolher_resumo([en, 'Resumo indisponível.']), en)
+        citando = 'Trabalho desenvolvido na Universidade Federal de Santa Catarina. ' + pt
+        self.assertEqual(c.escolher_resumo([nota, citando, en]), citando)  # cita a UFSC, mas não é nota
+        self.assertEqual((c.escolher_resumo([nota]), c.escolher_resumo([])), (nota, ''))
+
     def test_handle_de_identificador_oai_e_urls(self):
         self.assertEqual(c.handle_de('oai:repositorio.ufsc.br:123456789/272918'), '123456789/272918')
         self.assertEqual(c.handle_de('https://repositorio.ufsc.br/xmlui/handle/123456789/130473'), '123456789/130473')
