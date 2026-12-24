@@ -1656,10 +1656,10 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 
 ## 2026-12-23 · API e MCP explicados no Sobre
 
-- **A seção mora em `ApiEMcp.tsx`**, com três trechos prontos para copiar. O exemplo da API usa o endereço e a chave
+- **A seção mora em `ApiEMcp.tsx`**, com cinco trechos prontos para copiar. O exemplo da API usa o endereço e a chave
   publicável do próprio build (`config-indice.ts`): se a chave mudar, o exemplo muda junto; sem índice configurado, some.
-- **Nome do pacote e comando de instalação aparecem em três lugares:** `ApiEMcp.tsx`, `README.md` e
-  `sabemos-mcp/README.md`. Mudou um, mudar os três.
+- **O endereço do MCP e os comandos aparecem em quatro lugares:** `ApiEMcp.tsx`, `README.md`, `sabemos-mcp/README.md` e
+  `docs/API.md` (corrigido no mesmo dia: eram três antes da URL `/mcp`). Mudou um, mudar os quatro.
 - **O navegador embutido recusa `clipboard.writeText` com o painel oculto.** Serve para ver o aviso de falha; o caminho de
   sucesso se confere trocando `navigator.clipboard` por um dublê.
 - **`scrollIntoView` rola também a moldura da janela e esconde o cabeçalho na captura.** Para fotografar um trecho,
@@ -1702,3 +1702,29 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   lista do ZRender (`getZr().storage.getDisplayList()`) antes de caçar defeito.
 - O pedaço do ECharts, que só desce com gráfico, foi de 236 kB para 266 kB gzip (radar, treemap, zoom e transição).
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · MCP por URL (`/mcp` no Worker)
+
+- **O servidor MCP também responde em `https://sabemos.gustavosimas.com/mcp`**, por Streamable HTTP sem estado e sem login
+  (acervo público, ferramentas só de leitura). As ferramentas ficam em `sabemos-mcp/ferramentas.mjs`, uma vez só:
+  `index.mjs` serve por stdio e `ecograd-web/worker/mcp.ts` por HTTP. Mudar uma ferramenta muda as duas, mas o npm só
+  muda com publicação nova.
+- **Escolhido o transporte do SDK v1, não o `createMcpHandler` da Cloudflare.** O segundo exige `agents` (pede React 19, e
+  o app usa o 18), `@modelcontextprotocol/server` v2 e zod 4: obrigaria a migrar o pacote do npm. O SDK que o pacote já
+  usa tem `WebStandardStreamableHTTPServerTransport`, em `Request`/`Response`, e roda no Worker sem adaptação.
+- **`ferramentas.mjs` não pode importar o SDK nem o `zod`: recebe os dois por parâmetro.** O Workers Builds só instala
+  `ecograd-web/`, e o esbuild procura o import a partir do arquivo, em `sabemos-mcp/node_modules`, que lá não existe. Na
+  máquina de quem desenvolve a pasta existe e o erro não aparece. **Lição:** conferir com `wrangler deploy --dry-run` sem
+  `sabemos-mcp/node_modules`.
+- **O pacote só leva o que está em `files`:** arquivo novo do MCP entra lá, ou o `npx` quebra. Conferir com
+  `npm pack --dry-run`.
+- **Lote JSON-RPC furaria o limite por IP** (até cem chamadas num pedido só). É recusado; já saiu do protocolo em 2025-06-18.
+- **O limite por IP é folgado de propósito** (600 pontos por minuto; ferramenta vale 5, o resto 1): quem usa o conector no
+  claude.ai chega pelos servidores da Anthropic e divide IPs com outras pessoas. Ele é aproximado e conta por centro de
+  dados. Quem protege o banco continua sendo o banco (3 s, só `SELECT`, 1.000 linhas), porque a API direta é pública.
+  Se aparecer `429` para usuário comum nos logs, subir `simple.limit` no `wrangler.jsonc`.
+- **GET em `/mcp` devolve 405.** No modo sem estado, o transporte do SDK abriria um fluxo que nunca recebe nada.
+- CPU por pedido, em Node: mediana abaixo de 1 ms, e 48 ms no primeiro, a frio. O plano gratuito de Workers corta em 10 ms;
+  não medido em produção. Em aberto.
+- Dependências novas em `ecograd-web`: `@modelcontextprotocol/sdk` e `zod` (as do pacote). Binding novo: `LIMITE_MCP`.
+  Tabelas e migrations novas: nenhuma.

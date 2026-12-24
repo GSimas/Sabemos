@@ -95,7 +95,7 @@ A raiz guarda o que alimenta e valida essa aplicação:
 | [`coleta/`](coleta/) | Coleta semanal do Repositório Institucional, executada pelo GitHub Actions |
 | `base_*.json.gz`, `programas_ufsc.json`, `mapa_colecoes_tcc.json` | Bases copiadas para `ecograd-web/public/data/` no `sync:data` |
 | `base_ppgegc.json` | Base de referência da comparação de paridade |
-| [`sabemos-mcp/`](sabemos-mcp/) | Servidor MCP do acervo, publicado no npm — o índice como ferramenta de assistente |
+| [`sabemos-mcp/`](sabemos-mcp/) | Servidor MCP do acervo: o índice como ferramenta de assistente, pela URL `/mcp` do site ou pelo npm |
 
 A versão web é uma migração de um app Streamlit. Toda a matemática de redes complexas, foresight
 e memética foi **transcrita e verificada numericamente** contra o `backend.py` original — veja
@@ -327,8 +327,9 @@ recebe ao abrir o site. Não há serviço próprio no meio, nem custo além do b
 - [`docs/API.md`](docs/API.md) — endereço, chave, cada endpoint com argumentos e retorno, as views
   consultáveis por SQL e os limites de uso.
 - [`sabemos-mcp/`](sabemos-mcp/) — os mesmos endpoints como servidor MCP, para usar o acervo dentro
-  de um assistente: `claude mcp add sabemos -- npx -y sabemos-mcp`. Roda na máquina de quem usa, por
-  stdio, sem nada para hospedar.
+  de um assistente. Cole `https://sabemos.gustavosimas.com/mcp` como conector no Claude, ou rode
+  `claude mcp add --transport http sabemos https://sabemos.gustavosimas.com/mcp`. Quem prefere rodar
+  na própria máquina usa o pacote do npm: `claude mcp add sabemos -- npx -y sabemos-mcp`.
 
 ### Atualização automática
 
@@ -416,7 +417,9 @@ flowchart LR
   W --> GE[Gemini<br/>embedding da pergunta]
   W --> CAPES[CAPES<br/>dados abertos]
   APP -.->|BYOK, direto| LLM[provedor de IA<br/>do usuário]
-  PG --> MCP[sabemos-mcp<br/>assistentes]
+  PG --> W
+  W -->|/mcp| MCP[assistentes de IA]
+  PG -->|sabemos-mcp no npm| MCP
 ```
 
 ```text
@@ -424,10 +427,10 @@ netlify.toml                  # na raiz, com base = "ecograd-web" (o deploy anti
 docs/                         # ADRs e aferição: o porquê de cada decisão, com os números
 coleta/                       # coletor Python do DSpace da UFSC
 coletas/                      # lotes semanais, aplicados sobre as bases
-sabemos-mcp/                  # servidor MCP do acervo (npm)
+sabemos-mcp/                  # ferramentas MCP do acervo (npm e /mcp do site)
 ecograd-web/
 ├── wrangler.jsonc            # Worker do Cloudflare: arquivos estáticos + funções + Durable Object
-├── worker/                   # roteia /api/* para as funções; cota da cortesia
+├── worker/                   # roteia /api/* para as funções; /mcp; cota da cortesia
 ├── netlify/functions/        # funções no padrão web (Request → Response), servidas pelo Worker
 ├── indice/                   # schema.sql (canônico), recorte.sql e busca.sql
 ├── scripts/                  # sincronização, derivação e carga do índice, aferição, paridade

@@ -8,7 +8,35 @@ Os dados vêm do [Repositório Institucional da UFSC](http://repositorio.ufsc.br
 produz dado novo: coleta, normaliza e indexa o que já está depositado lá, e toda obra devolvida
 preserva o link para a página original.
 
-## Instalar
+## Usar pela URL
+
+```
+https://sabemos.gustavosimas.com/mcp
+```
+
+É só colar esse endereço no assistente. Não há nada para instalar, nem conta, nem chave.
+
+- **Claude (site, Desktop e celular):** em Configurações → Conectores, escolha adicionar um conector
+  personalizado e cole a URL. O que for adicionado no site aparece nos outros.
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http sabemos https://sabemos.gustavosimas.com/mcp
+  ```
+
+- **Cursor e outros clientes que leem um arquivo de configuração:**
+
+  ```json
+  { "mcpServers": { "sabemos": { "url": "https://sabemos.gustavosimas.com/mcp" } } }
+  ```
+
+O transporte é Streamable HTTP, sem sessão. Cada endereço IP pode chamar cerca de 120 ferramentas por
+minuto, e um pedido pode ter até 64 KB. Acima disso, a resposta é `429` ou `413`.
+
+## Usar na sua máquina, pelo npm
+
+A alternativa para cliente que só aceita servidor local, ou para apontar para outro índice. Pede
+Node.js 18 ou mais novo, e as ferramentas são as mesmas.
 
 ```bash
 claude mcp add sabemos -- npx -y sabemos-mcp
@@ -20,10 +48,9 @@ Em qualquer outro cliente MCP, o mesmo comando:
 { "mcpServers": { "sabemos": { "command": "npx", "args": ["-y", "sabemos-mcp"] } } }
 ```
 
-Não há conta, chave nem configuração: o servidor roda na sua máquina, por stdio, e fala com o índice
-público. A chave que ele embute é a publicável (`anon`), somente leitura — a mesma que o site já
-entrega a qualquer navegador. Para apontar para outra instalação, defina `SABEMOS_INDICE_URL` e
-`SABEMOS_INDICE_CHAVE`.
+O servidor roda por stdio e fala direto com o índice público. A chave que ele embute é a publicável
+(`anon`), somente leitura, a mesma que o site já entrega a qualquer navegador. Para apontar para outra
+instalação, defina `SABEMOS_INDICE_URL` e `SABEMOS_INDICE_CHAVE`.
 
 ## Ferramentas
 
@@ -37,6 +64,8 @@ entrega a qualquer navegador. Para apontar para outra instalação, defina `SABE
 | `contar_acervo` | tamanho do acervo e versão do índice |
 | `pessoa` | quem é, em que papel, com quantas obras |
 | `serie_anual` | registros por ano, com o ano ainda em coleta marcado |
+
+Todas são somente leitura e vêm marcadas assim (`readOnlyHint`).
 
 O tema não é uma string: é uma lista de **grupos de sinônimos**, combinados em E entre grupos e em OU
 dentro de cada grupo. `[["empreendedorismo","empreendedora"],["feminino","mulheres"]]` acha o que
@@ -73,6 +102,7 @@ rede.
 
 ## Sob o capô
 
-Não há servidor no meio: o cliente fala direto com o PostgREST do índice, que é uma API HTTP pública
-documentada em [`docs/API.md`](https://github.com/GSimas/Sabemos/blob/main/docs/API.md). Tudo o
+`ferramentas.mjs` define as ferramentas uma vez só. `index.mjs` as serve por stdio, e o Worker do site
+([`worker/mcp.ts`](https://github.com/GSimas/Sabemos/blob/main/ecograd-web/worker/mcp.ts)), por HTTP.
+Nos dois casos quem responde é o PostgREST do índice, uma API HTTP pública documentada em [`docs/API.md`](https://github.com/GSimas/Sabemos/blob/main/docs/API.md). Tudo o
 que este pacote faz, um `curl` também faz.
