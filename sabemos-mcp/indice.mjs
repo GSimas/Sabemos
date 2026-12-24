@@ -7,12 +7,13 @@
 /**
  * A chave é a publicável (`anon`), pública por desenho: o RLS é somente leitura
  * e não existe tabela de escrita alcançável. Ela já vai no JavaScript que o
- * navegador baixa de ecograd.netlify.app — embuti-la aqui não publica nada novo,
- * e é o que faz `npx ecograd-mcp` funcionar sem configuração. Se ela rotacionar,
+ * navegador baixa do site — embuti-la aqui não publica nada novo,
+ * e é o que faz `npx sabemos-mcp` funcionar sem configuração. Se ela rotacionar,
  * publique uma versão nova; quem não puder esperar usa as variáveis de ambiente.
+ * Os nomes `ECOGRAD_*` são os do pacote antigo (`ecograd-mcp`) e continuam valendo.
  */
-export const URL_INDICE = (process.env.ECOGRAD_INDICE_URL || 'https://unipsxtosltcbtuwnikh.supabase.co').replace(/\/+$/, '');
-export const CHAVE_INDICE = process.env.ECOGRAD_INDICE_CHAVE || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVuaXBzeHRvc2x0Y2J0dXduaWtoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NjU0OTAsImV4cCI6MjEwNTE0MTQ5MH0.APIlSdsCkDRW0jQwqmq8kqgrrH3Ebox-b_cUy_RRC3U';
+export const URL_INDICE = (process.env.SABEMOS_INDICE_URL || process.env.ECOGRAD_INDICE_URL || 'https://unipsxtosltcbtuwnikh.supabase.co').replace(/\/+$/, '');
+export const CHAVE_INDICE = process.env.SABEMOS_INDICE_CHAVE || process.env.ECOGRAD_INDICE_CHAVE || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVuaXBzeHRvc2x0Y2J0dXduaWtoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk1NjU0OTAsImV4cCI6MjEwNTE0MTQ5MH0.APIlSdsCkDRW0jQwqmq8kqgrrH3Ebox-b_cUy_RRC3U';
 
 const TEMPO_LIMITE = 20000;
 const cabecalhos = () => ({

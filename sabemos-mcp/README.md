@@ -1,7 +1,7 @@
-# ecograd-mcp
+# sabemos-mcp
 
-O acervo acadêmico da UFSC indexado pelo [Sabemos](https://ecograd.netlify.app) — **92.331
-registros** de teses, dissertações e TCCs, **85.567 trabalhos distintos** em **254 coleções** — como
+O acervo acadêmico da UFSC indexado pelo [Sabemos](https://sabemos.gustavosimas.com) — **95.124
+registros** de teses, dissertações e TCCs, **88.300 trabalhos distintos** em **261 coleções** — como
 ferramentas de um assistente.
 
 Os dados vêm do [Repositório Institucional da UFSC](http://repositorio.ufsc.br/). O Sabemos não
@@ -11,19 +11,19 @@ preserva o link para a página original.
 ## Instalar
 
 ```bash
-claude mcp add sabemos -- npx -y ecograd-mcp
+claude mcp add sabemos -- npx -y sabemos-mcp
 ```
 
 Em qualquer outro cliente MCP, o mesmo comando:
 
 ```json
-{ "mcpServers": { "sabemos": { "command": "npx", "args": ["-y", "ecograd-mcp"] } } }
+{ "mcpServers": { "sabemos": { "command": "npx", "args": ["-y", "sabemos-mcp"] } } }
 ```
 
 Não há conta, chave nem configuração: o servidor roda na sua máquina, por stdio, e fala com o índice
 público. A chave que ele embute é a publicável (`anon`), somente leitura — a mesma que o site já
-entrega a qualquer navegador. Para apontar para outra instalação, defina `ECOGRAD_INDICE_URL` e
-`ECOGRAD_INDICE_CHAVE`.
+entrega a qualquer navegador. Para apontar para outra instalação, defina `SABEMOS_INDICE_URL` e
+`SABEMOS_INDICE_CHAVE`.
 
 ## Ferramentas
 

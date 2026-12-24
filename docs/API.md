@@ -7,7 +7,7 @@ API que a aplicação em <https://ecograd.netlify.app> usa — o cliente dela, c
 TypeScript, é [`indice-remoto.ts`](../ecograd-web/src/lib/indice-remoto.ts).
 
 Para usar de dentro de um assistente (Claude, Cursor, qualquer cliente MCP), veja
-[`ecograd-mcp/`](../ecograd-mcp/README.md), que embrulha estes mesmos endpoints.
+[`sabemos-mcp/`](../sabemos-mcp/README.md), que embrulha estes mesmos endpoints.
 
 ---
 
@@ -21,7 +21,7 @@ A chave é a publicável (`anon`) e **é pública por desenho**: o RLS é soment
 tabela de escrita alcançável. Ela já vai no JavaScript que o navegador baixa do site, e por isso o
 `netlify.toml` a omite do scanner de segredos. Pegue o valor de `VITE_INDICE_CHAVE` no
 [`.env.example`](../ecograd-web/.env.example) da sua instalação, no bundle publicado, ou do pacote
-`ecograd-mcp`, que já vem com ele.
+`sabemos-mcp`, que já vem com ele.
 
 Toda chamada é `POST` para `/rest/v1/rpc/<função>`, com o corpo em JSON e três cabeçalhos:
 

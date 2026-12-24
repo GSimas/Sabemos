@@ -1,10 +1,10 @@
 {
-  "name": "ecograd-mcp",
-  "version": "0.1.0",
-  "description": "Servidor MCP do acervo acadêmico da UFSC indexado pelo Sabemos: panorama temático, leitura completa de temas e SQL somente leitura sobre 92 mil registros.",
+  "name": "sabemos-mcp",
+  "version": "0.2.0",
+  "description": "Servidor MCP do acervo acadêmico da UFSC indexado pelo Sabemos: panorama temático, leitura completa de temas e SQL somente leitura sobre 95 mil registros.",
   "type": "module",
   "bin": {
-    "ecograd-mcp": "index.mjs"
+    "sabemos-mcp": "index.mjs"
   },
   "files": [
     "index.mjs",
@@ -35,9 +35,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/GSimas/Sabemos.git",
-    "directory": "ecograd-mcp"
+    "directory": "sabemos-mcp"
   },
-  "homepage": "https://github.com/GSimas/Sabemos/tree/main/ecograd-mcp#readme",
+  "homepage": "https://github.com/GSimas/Sabemos/tree/main/sabemos-mcp#readme",
   "bugs": {
     "url": "https://github.com/GSimas/Sabemos/issues"
   }

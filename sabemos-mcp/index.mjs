@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Servidor MCP do Sabemos: o acervo indexado da UFSC — 92 mil registros de
+ * Servidor MCP do Sabemos: o acervo indexado da UFSC — 95 mil registros de
  * teses, dissertações e TCCs — como ferramentas de um assistente.
  *
  * Roda na máquina de quem usa, por stdio, e fala direto com o PostgREST do
@@ -13,7 +13,7 @@ import {
   panoramaTematico, obrasDoTema, resumosDasObras, consultar, dicionario, contarAcervo, pessoaNoIndice, serieAnual,
 } from './indice.mjs';
 
-const servidor = new McpServer({ name: 'sabemos', version: '0.1.0' });
+const servidor = new McpServer({ name: 'sabemos', version: '0.2.0' });
 
 /** Registra uma ferramenta: JSON na saída, e a falha volta como texto, não como exceção morta. */
 function ferramenta(nome, descricao, esquema, executar) {

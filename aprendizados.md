@@ -1,6 +1,6 @@
 # Aprendizados
 
-Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python do Repositório Institucional da UFSC, app web em `ecograd-web/`, funções Netlify, índice no Supabase e servidor MCP em `ecograd-mcp/`): erros, falhas e pontos de atenção. Entradas curtas, datadas pela data do commit: o que aconteceu, a causa e como resolvemos (ou o que ficou em aberto). As mais antigas ficam no começo. Escrito de forma retroativa a partir do `git log` e de `docs/`; a fase Streamlit (março a maio de 2026) quase não tem corpo de commit e por isso aparece pouco.
+Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python do Repositório Institucional da UFSC, app web em `ecograd-web/`, funções Netlify, índice no Supabase e servidor MCP em `sabemos-mcp/`): erros, falhas e pontos de atenção. Entradas curtas, datadas pela data do commit: o que aconteceu, a causa e como resolvemos (ou o que ficou em aberto). As mais antigas ficam no começo. Escrito de forma retroativa a partir do `git log` e de `docs/`; a fase Streamlit (março a maio de 2026) quase não tem corpo de commit e por isso aparece pouco.
 
 ## 2026-04-23 · Backend Python (Streamlit)
 
@@ -76,7 +76,7 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 ## 2026-09-20 · API pública e servidor MCP
 
 - **Não havia API para construir.** O PostgREST do Supabase já expõe as funções com `grant execute ... to anon`, e GET funciona porque todas são `stable`. Escrever a doc achou um exemplo com coluna inexistente (`nome_canonico`); exemplos são conferidos contra o índice, não contra a memória (docs/API.md).
-- **O npm só inclui o `LICENSE` que está na pasta do pacote.** Copiado para `ecograd-mcp/`. Verificação como usuário final: `npm pack` e instalação do tarball num diretório vazio.
+- **O npm só inclui o `LICENSE` que está na pasta do pacote.** Copiado para `ecograd-mcp/` (hoje `sabemos-mcp/`). Verificação como usuário final: `npm pack` e instalação do tarball num diretório vazio.
 
 ## 2026-09-21 a 2026-09-22 · Coleta OAI/DSpace, PDFs e dados
 
@@ -214,7 +214,7 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **Regra única.** Identidade de obra, cobertura de resumo, stopwords e persona do UFSCão são importadas de um lugar só. Trava ou teste que depende de um texto de outro módulo importa a constante e é testado contra o prompt real.
 - **Identidade e curadoria.** Identidade de documento (`doc-v1-`, SHA-256) é exata, sem busca alternativa por título; vínculo CAPES só com fonte documental; extração de IA só é aplicada depois de decisão humana salva.
 - **Interface.** Tipo de gráfico novo vai em `echarts-nucleo.ts`. Alvo novo do tour é papel ou nome de acessibilidade visível nos dois layouts. Rota renomeada mantém o endereço antigo redirecionando. Nada de `git add .`.
-- **Nome anterior (EcoGrad).** A plataforma se chama Sabemos desde 2026-12-14. O prefixo `ecograd` continua de propósito em chaves de navegador (`ecograd.aparencia.v1`, `ecograd-session-v1`, `ecograd-recovery`…), formatos de arquivo (`ecograd-ontologia-v1`, `ecograd-relatorio`…), no `id` da cortesia, no sal da cota, nas variáveis `ECOGRAD_INDICE_*` e na infraestrutura (pasta `ecograd-web`, domínio, repositório, Netlify, projeto `ecograd-indice`). Trocar qualquer um exige migração ou mexer fora do código.
+- **Nome anterior (EcoGrad).** A plataforma se chama Sabemos desde 2026-12-14. O prefixo `ecograd` continua de propósito em chaves de navegador (`ecograd.aparencia.v1`, `ecograd-session-v1`, `ecograd-recovery`…), formatos de arquivo (`ecograd-ontologia-v1`, `ecograd-relatorio`…), no `id` da cortesia, no sal da cota e na infraestrutura (pasta `ecograd-web`, domínio, repositório, Netlify, projeto `ecograd-indice`). Trocar qualquer um exige migração ou mexer fora do código.
 - **Estilo Cristal.** `backdrop-filter` só em `src/estilos/cristal.css` (e o `.eco-vidro` legado); `data-glass` só nas peças aprovadas em `tests/cristal.test.ts`, nunca dentro de um `.map(`. Hex só em `cristal-tokens.css`.
 
 ## 2026-12-13 · Etapa 3 da barra inferior: medição
@@ -1640,3 +1640,16 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   `transition` do Tailwind inclui `backdrop-filter`), mostrou desfoque que já tinha saído. Ler depois de um intervalo.
 - Não medido: o ganho do Mínimo e do Médio com `medir-ocioso.mjs` e `medir-desempenho.mjs`. Em aberto.
 - Dependências novas: nenhuma. Tabelas novas: nenhuma. Migrations novas: nenhuma.
+
+## 2026-12-23 · Pacote MCP passa a se chamar `sabemos-mcp`
+
+- **Pasta, pacote, executável e variáveis mudaram:** `ecograd-mcp` → `sabemos-mcp` (0.2.0) e `ECOGRAD_INDICE_*` →
+  `SABEMOS_INDICE_*`; os nomes antigos das variáveis ainda são lidos.
+- **O npm não renomeia pacote:** o nome novo é uma publicação à parte. `sabemos-mcp` 0.2.0 publicado em 23/12/2026 e
+  `ecograd-mcp` marcado como descontinuado, com aviso apontando para ele (continua instalável).
+- **Publicar exige a verificação em duas etapas do dono, no terminal dele:** fora de um terminal interativo, o
+  `npm publish` para com `EOTP`. Logo após publicar, o registro mostra `0.0.0-stage` por alguns minutos; é
+  processamento, não erro. **Lição:** só trocar quem depende do pacote depois que `latest` virar a versão nova.
+- **MCP apontado para uma pasta local quebra quando a pasta muda de lugar** (a configuração ainda citava
+  `Ecology-Graph`). **Lição:** configurar pelo pacote do npm, não pelo caminho do arquivo.
+- Dependências, tabelas e migrations novas: nenhuma.
