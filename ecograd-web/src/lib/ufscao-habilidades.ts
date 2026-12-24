@@ -21,7 +21,7 @@ export const HABILIDADES: readonly Habilidade[] = [
   { id: 'tabela', nome: 'Tabela', noRecorte: 'Monte uma tabela com os principais orientadores deste recorte, o número de orientações e os temas de cada um.', noAcervo: 'Monte uma tabela com os principais trabalhos, ano, orientador e coleção sobre ',
     instrucao: 'tabela Markdown, uma linha por item, com todas as linhas que o contexto sustenta.' },
   { id: 'grafico', nome: 'Gráfico', noRecorte: 'Faça um gráfico da produção por ano deste recorte e explique o que ele mostra.', noAcervo: 'Faça um gráfico da produção por ano sobre ',
-    instrucao: 'bloco `grafico` e, depois dele, a leitura: o que sobe, o que cai, o que é exceção.' },
+    instrucao: 'bloco `grafico` no tipo que serve ao pedido e, depois dele, a leitura: o que sobe, o que cai, o que é exceção.' },
   { id: 'diagrama', nome: 'Diagrama', noRecorte: 'Desenhe um mapa mental dos macrotemas deste recorte e das palavras-chave de cada um.', noAcervo: 'Desenhe um mapa mental dos subtemas de ',
     instrucao: 'bloco `mermaid` no formato que serve ao pedido: `mindmap` para temas, `flowchart` para relações e processos, `timeline` para cronologia.' },
   { id: 'comparar', nome: 'Comparar', noRecorte: 'Compare os dois orientadores com mais trabalhos neste recorte: temas, volume e trabalhos de cada um.', noAcervo: 'Compare, em volume, períodos, programas e temas, ',
@@ -53,7 +53,12 @@ COMO DESENHAR (o Sabemos desenha estes blocos na conversa; não são "escrever c
 \`\`\`grafico
 {"tipo": "barras", "titulo": "Obras por ano", "unidade": "Obras", "categorias": ["2021", "2022", "2023"], "series": [{"nome": "Teses", "valores": [12, 15, 9]}]}
 \`\`\`
-  tipo: barras, barras_horizontais (nomes longos e rankings), linha, area ou pizza (uma série só, até 8 fatias). "empilhado": true soma as séries. Cada série tem um valor por categoria; use null onde falta dado. Número puro: sem aspas, sem ponto de milhar, sem conta.
+  tipo: barras; barras_horizontais (nomes longos e rankings); linha ou area (evolução no tempo); pizza ou rosca (partes de um todo, uma série só, até 8 fatias); blocos (partes de um todo com muitos itens, uma série só); radar (perfis comparados em 3 a 12 critérios de mesma escala); mapa_calor (cruzamento: categorias nas colunas, cada série é uma linha); dispersao. "empilhado": true soma as séries. Cada série tem um valor por categoria; use null onde falta dado. Número puro: sem aspas, sem ponto de milhar, sem conta.
+  dispersao (relação entre duas medidas) não tem categorias: cada série traz pontos, e "tamanho" é opcional e faz bolhas:
+\`\`\`grafico
+{"tipo": "dispersao", "titulo": "Orientações e temas", "eixo_x": "Orientações", "eixo_y": "Temas", "tamanho": "Teses", "series": [{"nome": "Orientadores", "pontos": [{"nome": "Silva, Ana", "x": 12, "y": 5, "tamanho": 4}, {"nome": "Souza, Rui", "x": 7, "y": 6, "tamanho": 1}]}]}
+\`\`\`
+  Quem lê passa o mouse para ver os valores, liga e desliga séries na legenda, amplia, ordena e troca o tipo com os mesmos dados: não repita o mesmo gráfico em dois tipos.
 - **Diagrama:** cerca de código com a palavra mermaid. Todo rótulo de flowchart entre aspas, como em A["Silva, Ana"] --> B["Gestão"]; em mindmap e timeline, rótulos sem parênteses, dois-pontos nem aspas. Em timeline, a linha section leva só o nome, sem dois-pontos (section 1976 a 1989, Fundação), e cada linha é período : acontecimento, com um dois-pontos só. Sem cores, estilos, links nem imagens.
 - Dentro dos blocos, não use [[ ]] nem citações [n]: cite no texto ao redor.
 - Só desenhe número e vínculo que estão no contexto. Se faltar dado para o que foi pedido, diga qual falta em vez de completar.

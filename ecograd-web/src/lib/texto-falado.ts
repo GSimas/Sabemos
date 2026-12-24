@@ -1,6 +1,7 @@
 import { markdownParaHtml } from './markdown';
 import { semMarcas } from './mencoes';
-import { lerGrafico, partesDaResposta } from './ufscao-blocos';
+import { partesDaResposta } from './ufscao-blocos';
+import { lerGrafico } from './ufscao-grafico';
 
 /** O texto corrido de uma resposta em markdown, como ela deve ser ouvida: no leitor de tela e no botão "Ouvir". */
 export function textoDoMarkdown(markdown: string): string {

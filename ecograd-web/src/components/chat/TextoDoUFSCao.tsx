@@ -1,10 +1,15 @@
-import { memo, Suspense, useMemo, type MouseEvent } from 'react';
+import { memo, Suspense, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { ArrowDownWideNarrow, ChartArea, ChartBar, ChartColumn, ChartLine, ChartPie, ChartScatter, CircleDashed, Grid3x3, LayoutDashboard, Layers, Radar, type LucideIcon } from 'lucide-react';
 import { Grafico } from '@/components/ui/Chart';
 import { LimiteDeErro } from '@/components/ui/LimiteDeErro';
 import { markdownParaHtml } from '@/lib/markdown';
 import { semMarcas } from '@/lib/mencoes';
 import { preguicoso } from '@/lib/preguicoso';
-import { alturaDoGrafico, lerGrafico, opcaoDoGrafico, partesDaResposta } from '@/lib/ufscao-blocos';
+import { partesDaResposta } from '@/lib/ufscao-blocos';
+import {
+  alturaDoGrafico, lerGrafico, NOMES_DOS_TIPOS, opcaoDoGrafico, ordenarGrafico, podeEmpilhar, podeOrdenar, tabelaDoGrafico, tiposPossiveis,
+  type GraficoDaResposta, type TipoDeGrafico,
+} from '@/lib/ufscao-grafico';
 
 // O Mermaid só é baixado por quem recebe um diagrama.
 const MERMAID = preguicoso(() => import('./DiagramaMermaid').then((m) => m.DiagramaMermaid));
@@ -53,21 +58,52 @@ const Diagrama = memo(function Diagrama({ codigo }: { codigo: string }) {
   </LimiteDeErro>;
 });
 
+const ICONES: Record<TipoDeGrafico, LucideIcon> = {
+  barras: ChartColumn, barras_horizontais: ChartBar, linha: ChartLine, area: ChartArea, pizza: ChartPie, rosca: CircleDashed,
+  blocos: LayoutDashboard, radar: Radar, mapa_calor: Grid3x3, dispersao: ChartScatter,
+};
+
 const GraficoDoUFSCao = memo(function GraficoDoUFSCao({ json }: { json: string }) {
   const g = useMemo(() => lerGrafico(json), [json]);
-  const option = useMemo(() => g && opcaoDoGrafico(g), [g]);
-  if (!g || !option) {
+  if (!g) {
     return <div className="eco-bloco-ufscao">
       <p className="aviso text-xs">O gráfico veio com dados que não fecham e não foi desenhado, para não mostrar um valor no lugar de outro. Peça ao UFSCão para refazer.</p>
       <details className="text-xs"><summary className="cursor-pointer text-slate-300">O que ele enviou</summary><pre><code>{json.trim()}</code></pre></details>
     </div>;
   }
+  return <GraficoInterativo original={g} />;
+});
+
+/** O gráfico com os controles de quem lê: outro tipo com os mesmos dados, ordem por valor e empilhamento. */
+function GraficoInterativo({ original }: { original: GraficoDaResposta }) {
+  const [tipo, setTipo] = useState(original.tipo);
+  const [ordenado, setOrdenado] = useState(false);
+  const [empilhado, setEmpilhado] = useState(original.empilhado);
+  const g = useMemo(() => {
+    const novo = { ...original, tipo, empilhado };
+    return ordenado ? ordenarGrafico(novo) : novo;
+  }, [original, tipo, ordenado, empilhado]);
+  // O que a pessoa desligou na legenda continua desligado ao trocar de tipo ou de ordem: o ECharts refaz o desenho e esqueceria.
+  const naLegenda = useRef<Record<string, boolean>>({});
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const option = useMemo(() => { const o = opcaoDoGrafico(g); return { ...o, legend: { ...o.legend, selected } }; }, [g, selected]);
+  const eventos = useMemo(() => ({ legendselectchanged: (e: unknown) => { naLegenda.current = { ...naLegenda.current, ...(e as { selected: Record<string, boolean> }).selected }; } }), []);
+  const tipos = useMemo(() => tiposPossiveis(original), [original]);
+  const botao = (nome: string, Icone: LucideIcon, ligado: boolean, acao: () => void) => <button key={nome} type="button" className="btn px-2.5 text-xs" aria-pressed={ligado} onClick={() => { setSelected(naLegenda.current); acao(); }}>
+    <Icone size={14} className="shrink-0" aria-hidden /> {nome}</button>;
+  const ordenavel = podeOrdenar(original) && tipo !== 'blocos';
+  const empilhavel = podeEmpilhar(original, tipo);
   return <div className="eco-bloco-ufscao">
-    <Grafico altura={alturaDoGrafico(g)} option={option} leitura={{
+    <Grafico altura={alturaDoGrafico(g)} option={option} onEvents={eventos} leitura={{
       titulo: g.titulo,
       descricao: `${g.descricao ? `${g.descricao} ` : ''}Gráfico montado pelo UFSCão com os dados da resposta: confira os números antes de usar.`,
-      linhas: g.categorias.map((categoria, i) => ({ categoria, ...Object.fromEntries(g.series.map((s, j) => [`s${j}`, s.valores[i]])) })),
-      colunas: [{ chave: 'categoria', rotulo: 'Categoria' }, ...g.series.map((s, j) => ({ chave: `s${j}`, rotulo: g.unidade && g.series.length === 1 ? `${s.nome} (${g.unidade})` : s.nome }))],
-    }} />
+      ...tabelaDoGrafico(g),
+    }} rodape={<>
+      {tipos.length > 1 && <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de gráfico">
+        {tipos.map((t) => botao(NOMES_DOS_TIPOS[t], ICONES[t], t === tipo, () => setTipo(t)))}</div>}
+      {(ordenavel || empilhavel) && <div className="flex flex-wrap gap-2" role="group" aria-label="Como mostrar os dados">
+        {ordenavel && botao('Maior primeiro', ArrowDownWideNarrow, ordenado, () => setOrdenado(!ordenado))}
+        {empilhavel && botao('Empilhar', Layers, empilhado, () => setEmpilhado(!empilhado))}</div>}
+    </>} />
   </div>;
-});
+}

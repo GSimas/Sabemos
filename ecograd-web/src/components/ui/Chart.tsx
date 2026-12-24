@@ -106,7 +106,8 @@ export function Grafico({
       ...opcaoDoTamanho,
       animation: !reduzir,
       aria: { enabled: true, label: { description: `${leitura.titulo}. ${leitura.descricao ?? ''} Dados completos disponíveis na vista em tabela.` } },
-      legend: { ...(opcaoDoTamanho.legend as object), selectedMode: false },
+      // A legenda só liga e desliga séries em quem pede (`selectedMode: true` na opção).
+      legend: { selectedMode: false, ...(opcaoDoTamanho.legend as object) },
       tooltip: {
         backgroundColor: TEMA_GRAFICO.fundoTooltip,
         borderColor: '#2C3834',

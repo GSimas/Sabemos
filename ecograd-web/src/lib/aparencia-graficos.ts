@@ -36,6 +36,9 @@ const VERDE: Record<'claro' | 'escuro', Record<string, string>> = {
 /** Escala contínua (mapa de cobertura) tem ordem própria: não segue as cores de série. No Cristal, vai a azul, não a verde. */
 const ESCALA_CRISTAL: Record<string, string> = { '#F5BD59': '#F2B35B', '#C8E26A': '#A9BDFF', '#8FCF3E': '#5B7BEF' };
 
+/** Escala de um matiz só, do fundo à primeira cor da série (mapa de calor do UFSCão): esta segue o tema. */
+const DA_SERIE = [TEMA_GRAFICO.grade, TEMA_GRAFICO.paleta[0]];
+
 /** A cor que um traço do Verde Luminoso escuro ganha no tema e estilo atuais. */
 export function corDoEstilo(cor: string, claro: boolean, cristal = false): string {
   const tabela = (cristal ? CRISTAL : VERDE)[claro ? 'claro' : 'escuro'];
@@ -46,7 +49,7 @@ export function corDoEstilo(cor: string, claro: boolean, cristal = false): strin
 export function adaptarGrafico<T>(opcao: T, claro: boolean, reduzir: boolean, cristal = false): T {
   const cor = (v: string) => corDoEstilo(v, claro, cristal);
   const visitar = (v: unknown, chave = ''): unknown => {
-    if (chave === 'inRange') return cristal ? JSON.parse(JSON.stringify(v), (_, x) => ESCALA_CRISTAL[x as string] ?? x) : v;
+    if (chave === 'inRange') return JSON.parse(JSON.stringify(v), (_, x) => (DA_SERIE.includes(x as string) ? cor(x as string) : cristal ? ESCALA_CRISTAL[x as string] ?? x : x));
     if (typeof v === 'string' && ['color', 'backgroundColor', 'borderColor'].includes(chave)) return v.toUpperCase() === '#FFFFFF' ? v : cor(v);
     if (reduzir && chave === 'animation') return false;
     if (Array.isArray(v)) return v.map(x => visitar(x, chave));

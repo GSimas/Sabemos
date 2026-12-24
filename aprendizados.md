@@ -1683,3 +1683,22 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **Escala contínua não usa a paleta de séries.** O mapa de cobertura tem troca própria (`ESCALA_CRISTAL`).
 - **Lição:** desviar da cor ruim em cada gráfico ("Outros usa a sétima") esconde o defeito da paleta. Corrigir na origem.
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · Gráficos interativos do UFSCão
+
+- **Dez tipos no bloco `grafico`:** barras, barras deitadas, linha, área, pizza, rosca, blocos, radar, mapa de calor e
+  dispersão (com bolhas). Leitura e desenho saíram de `ufscao-blocos.ts` para `lib/ufscao-grafico.ts`. Tipo novo entra
+  em `NOMES_DOS_TIPOS`, `cabe`, `tiposPossiveis`, `opcaoDoGrafico` e no prompt; o teste cobra que o prompt cite todos.
+- **Quem lê troca o tipo, ordena e empilha sem gastar outra pergunta**, só entre os tipos que os dados sustentam: pizza
+  com duas séries ou com valor negativo, e linha entre nomes, não aparecem.
+- **A legenda do ECharts deixava as outras séries apagadas de vez** ao desligar uma: ele realça a série logo depois de
+  escondê-la, e nada desfaz. `legendHoverLink: false` resolve. **Lição:** testar o clique na legenda junto com
+  `emphasis.focus`, e tirar o mouse antes de olhar.
+- **`setOption` sem mesclar esquece o que a pessoa desligou na legenda.** O bloco guarda a escolha e a devolve em
+  `legend.selected` quando muda o tipo ou a ordem.
+- **`backgroundColor` no rótulo de treemap pinta o bloco inteiro.** Contorno no texto no lugar da pílula.
+- **Só a roda do mouse não amplia:** ela continua rolando a conversa. Zoom é pela barra, pela pinça ou com Ctrl.
+- **Aba oculta congela a animação:** uma captura saiu sem os números das células, que estavam no desenho. Conferir pela
+  lista do ZRender (`getZr().storage.getDisplayList()`) antes de caçar defeito.
+- O pedaço do ECharts, que só desce com gráfico, foi de 236 kB para 266 kB gzip (radar, treemap, zoom e transição).
+- Dependências, tabelas e migrations novas: nenhuma.
