@@ -1292,6 +1292,9 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   mais usada. O script só é baixado quando a pessoa liga a opção.
 - **"Carregar tudo do acervo" aparecia com o item já carregado.** O cartão não olhava o recorte: agora some quando o
   recorte já traz a entidade (`itemCobre`, em `lib/recorte`) ou quando o índice em cache diz que somar não muda nada.
+  **Corrigido em 2026-12-23:** ainda ficava na tela quando a carga partia do próprio botão, porque `pediu` nunca voltava
+  a falso e anulava a regra. Agora só segura o cartão enquanto `carregando`, para mostrar o andamento. **Lição:** testar
+  o "some depois de carregar" também pelo caminho do próprio botão ("Somar" e "Analisar só"), não só pela Home.
 - **Título do Motor de busca:** com um item escolhido pelo índice vêm só os registros dele (1.065 de 63 coleções), não
   as coleções inteiras; o título diz "Motor de busca do recorte" e, sem recorte, "das N Coleções carregadas".
 - **`npm run test:all` falha com EPERM** ao renomear `public/data/manifest.json` quando o servidor de desenvolvimento

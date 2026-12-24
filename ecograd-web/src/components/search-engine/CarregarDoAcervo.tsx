@@ -86,8 +86,9 @@ export function CarregarDoAcervo({ tipo, termo, registrosNaAnalise }: { tipo: Ti
 
   // A análise já tem tudo da entidade: o recorte é ela (ou a contém) e nada ficou de fora,
   // ou o índice confirma que somar não mudaria nada. Aí o convite só confundia (2026-12-17).
+  // Durante a carga pedida aqui o cartão fica, para mostrar o andamento; ao terminar, some.
   const recorteJaTraz = !recorteIncompleto && recorte.some((y) => itemCobre(y, { tipo, nome: termo }));
-  if (!pediu && !aberta && (recorteJaTraz || (soma && !soma.mudou))) return null;
+  if (!(pediu && carregando) && !aberta && (recorteJaTraz || (soma && !soma.mudou))) return null;
 
   return <div className="card flex flex-wrap items-center justify-between gap-3 border-eco-accent/30">
     <p className="min-w-0 flex-1 text-sm text-slate-300">
