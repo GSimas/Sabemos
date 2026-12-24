@@ -12,6 +12,15 @@ export type Contraste = 'padrao' | 'alto';
  */
 export type Estilo = 'cristal' | 'verde';
 /**
+ * Efeitos visuais (Configurações), do mais leve ao mais rico. `data-efeitos` na raiz;
+ * regras em `src/estilos/efeitos.css`.
+ *   minimo  sem desfoque nem transparência, fundo parado e sem animações (o mesmo
+ *           `reduzir` do movimento reduzido): o mais rápido e o que gasta menos bateria.
+ *   medio   vidro e transições, mas o fundo fica parado e o vidro sem ondulação.
+ *   maximo  tudo: papel de parede (ou rede do Verde Luminoso) em movimento e ondulação.
+ */
+export type Efeitos = 'minimo' | 'medio' | 'maximo';
+/**
  * Interruptores de acessibilidade (Configurações): cada um liga um atributo na raiz
  * (`data-espaco-texto`, `data-sublinhar-links`, `data-foco-reforcado`, `data-cursor-grande`,
  * tratados no index.css) ou um componente global (guia de leitura e VLibras, em
@@ -19,7 +28,7 @@ export type Estilo = 'cristal' | 'verde';
  */
 export const ACESSOS = ['espacoTexto', 'sublinharLinks', 'focoReforcado', 'cursorGrande', 'guiaLeitura', 'vlibras'] as const;
 export type Acesso = typeof ACESSOS[number];
-type Preferencias = { tema: Tema; fonte: Fonte; tamanho: Tamanho; movimento: Movimento; contraste: Contraste; estilo: Estilo } & Record<Acesso, boolean>;
+type Preferencias = { tema: Tema; fonte: Fonte; tamanho: Tamanho; movimento: Movimento; contraste: Contraste; estilo: Estilo; efeitos: Efeitos } & Record<Acesso, boolean>;
 /** Atributo da raiz de cada interruptor que muda só o CSS. */
 const ATRIBUTOS: Partial<Record<Acesso, string>> = {
   espacoTexto: 'espacoTexto', sublinharLinks: 'sublinharLinks', focoReforcado: 'focoReforcado', cursorGrande: 'cursorGrande',
@@ -30,7 +39,7 @@ const CHAVE = 'ecograd.aparencia.v1';
 // quem não tem tamanho salvo; o `index.html` repete a regra antes da primeira pintura.
 const celular = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 639.98px)').matches;
 const padrao: Preferencias = {
-  tema: 'escuro', fonte: 'sem-serifa', tamanho: celular ? 'pequeno' : 'medio', movimento: 'sistema', contraste: 'padrao', estilo: 'cristal',
+  tema: 'escuro', fonte: 'sem-serifa', tamanho: celular ? 'pequeno' : 'medio', movimento: 'sistema', contraste: 'padrao', estilo: 'cristal', efeitos: 'maximo',
   espacoTexto: false, sublinharLinks: false, focoReforcado: false, cursorGrande: false, guiaLeitura: false, vlibras: false,
 };
 const umDe = <T extends string>(valores: readonly T[], v: unknown, alternativa: T): T => (valores as readonly unknown[]).includes(v) ? v as T : alternativa;
@@ -43,6 +52,7 @@ export function validarAparencia(valor: unknown): Preferencias {
     movimento: v.movimento === 'reduzido' ? 'reduzido' : padrao.movimento,
     contraste: v.contraste === 'alto' ? 'alto' : padrao.contraste,
     estilo: v.estilo === 'verde' ? 'verde' : padrao.estilo,
+    efeitos: umDe(['minimo', 'medio', 'maximo'], v.efeitos, padrao.efeitos),
     ...Object.fromEntries(ACESSOS.map((a) => [a, v[a] === true])) as Record<Acesso, boolean>,
   };
 }
@@ -60,8 +70,12 @@ export const useAparencia = create<Preferencias & { claro: boolean; reduzir: boo
     set({ ...prefs, erro }); aplicar();
   },
 }));
+/** Efeitos mínimos também param o movimento: animação e transição custam quadro e bateria. */
 export function resolverAparencia(s: Preferencias, sistemaClaro: boolean, sistemaReduzido: boolean) {
-  return { claro: s.tema === 'claro' || (s.tema === 'sistema' && sistemaClaro), reduzir: s.movimento === 'reduzido' || sistemaReduzido };
+  return {
+    claro: s.tema === 'claro' || (s.tema === 'sistema' && sistemaClaro),
+    reduzir: s.movimento === 'reduzido' || sistemaReduzido || s.efeitos === 'minimo',
+  };
 }
 /** O ícone da aba segue o estilo: `favicon.svg` é o do Cristal, e `favicon-verde.svg`, o do Verde Luminoso (o PNG também). */
 export const faviconDoEstilo = (href: string, estilo: Estilo) => href.replace(/(-verde)?(\.\w+)$/, estilo === 'verde' ? '-verde$2' : '$2');
@@ -75,6 +89,10 @@ function aplicar() {
     document.documentElement.dataset.tamanho = s.tamanho;
     document.documentElement.dataset.contraste = s.contraste;
     document.documentElement.dataset.movimento = reduzir ? 'reduzido' : 'padrao';
+    document.documentElement.dataset.efeitos = s.efeitos;
+    // Ondulação do vidro: só nos efeitos máximos e só no Chromium (`userAgentData` existe só lá).
+    if (s.efeitos === 'maximo' && 'userAgentData' in navigator) document.documentElement.setAttribute('data-glass-ripple', '');
+    else document.documentElement.removeAttribute('data-glass-ripple');
     for (const [acesso, atributo] of Object.entries(ATRIBUTOS) as [Acesso, string][]) {
       if (s[acesso]) document.documentElement.dataset[atributo] = '';
       else delete document.documentElement.dataset[atributo];

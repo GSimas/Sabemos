@@ -1,6 +1,6 @@
 # Aprendizados
 
-Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python do Repositório Institucional da UFSC, app web em `ecograd-web/`, funções Netlify, índice no Supabase e servidor MCP em `ecograd-mcp/`): erros, falhas e pontos de atenção. Entradas curtas, datadas pela data do commit: o que aconteceu, a causa e como resolvemos (ou o que ficou em aberto). As mais antigas ficam no começo. Escrito de forma retroativa a partir do `git log` e de `docs/`; a fase Streamlit (março a maio de 2026) quase não tem corpo de commit e por isso aparece pouco.
+Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python do Repositório Institucional da UFSC, app web em `ecograd-web/`, funções Netlify, índice no Supabase e servidor MCP em `sabemos-mcp/`): erros, falhas e pontos de atenção. Entradas curtas, datadas pela data do commit: o que aconteceu, a causa e como resolvemos (ou o que ficou em aberto). As mais antigas ficam no começo. Escrito de forma retroativa a partir do `git log` e de `docs/`; a fase Streamlit (março a maio de 2026) quase não tem corpo de commit e por isso aparece pouco.
 
 ## 2026-04-23 · Backend Python (Streamlit)
 
@@ -76,7 +76,7 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 ## 2026-09-20 · API pública e servidor MCP
 
 - **Não havia API para construir.** O PostgREST do Supabase já expõe as funções com `grant execute ... to anon`, e GET funciona porque todas são `stable`. Escrever a doc achou um exemplo com coluna inexistente (`nome_canonico`); exemplos são conferidos contra o índice, não contra a memória (docs/API.md).
-- **O npm só inclui o `LICENSE` que está na pasta do pacote.** Copiado para `ecograd-mcp/`. Verificação como usuário final: `npm pack` e instalação do tarball num diretório vazio.
+- **O npm só inclui o `LICENSE` que está na pasta do pacote.** Copiado para `ecograd-mcp/` (hoje `sabemos-mcp/`). Verificação como usuário final: `npm pack` e instalação do tarball num diretório vazio.
 
 ## 2026-09-21 a 2026-09-22 · Coleta OAI/DSpace, PDFs e dados
 
@@ -214,7 +214,7 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **Regra única.** Identidade de obra, cobertura de resumo, stopwords e persona do UFSCão são importadas de um lugar só. Trava ou teste que depende de um texto de outro módulo importa a constante e é testado contra o prompt real.
 - **Identidade e curadoria.** Identidade de documento (`doc-v1-`, SHA-256) é exata, sem busca alternativa por título; vínculo CAPES só com fonte documental; extração de IA só é aplicada depois de decisão humana salva.
 - **Interface.** Tipo de gráfico novo vai em `echarts-nucleo.ts`. Alvo novo do tour é papel ou nome de acessibilidade visível nos dois layouts. Rota renomeada mantém o endereço antigo redirecionando. Nada de `git add .`.
-- **Nome anterior (EcoGrad).** A plataforma se chama Sabemos desde 2026-12-14. O prefixo `ecograd` continua de propósito em chaves de navegador (`ecograd.aparencia.v1`, `ecograd-session-v1`, `ecograd-recovery`…), formatos de arquivo (`ecograd-ontologia-v1`, `ecograd-relatorio`…), no `id` da cortesia, no sal da cota, nas variáveis `ECOGRAD_INDICE_*` e na infraestrutura (pasta `ecograd-web`, domínio, repositório, Netlify, projeto `ecograd-indice`). Trocar qualquer um exige migração ou mexer fora do código.
+- **Nome anterior (EcoGrad).** A plataforma se chama Sabemos desde 2026-12-14. O prefixo `ecograd` continua de propósito em chaves de navegador (`ecograd.aparencia.v1`, `ecograd-session-v1`, `ecograd-recovery`…), formatos de arquivo (`ecograd-ontologia-v1`, `ecograd-relatorio`…), no `id` da cortesia, no sal da cota e na infraestrutura (pasta `ecograd-web`, domínio, repositório, Netlify, projeto `ecograd-indice`). Trocar qualquer um exige migração ou mexer fora do código.
 - **Estilo Cristal.** `backdrop-filter` só em `src/estilos/cristal.css` (e o `.eco-vidro` legado); `data-glass` só nas peças aprovadas em `tests/cristal.test.ts`, nunca dentro de um `.map(`. Hex só em `cristal-tokens.css`.
 
 ## 2026-12-13 · Etapa 3 da barra inferior: medição
@@ -1292,6 +1292,9 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   mais usada. O script só é baixado quando a pessoa liga a opção.
 - **"Carregar tudo do acervo" aparecia com o item já carregado.** O cartão não olhava o recorte: agora some quando o
   recorte já traz a entidade (`itemCobre`, em `lib/recorte`) ou quando o índice em cache diz que somar não muda nada.
+  **Corrigido em 2026-12-23:** ainda ficava na tela quando a carga partia do próprio botão, porque `pediu` nunca voltava
+  a falso e anulava a regra. Agora só segura o cartão enquanto `carregando`, para mostrar o andamento. **Lição:** testar
+  o "some depois de carregar" também pelo caminho do próprio botão ("Somar" e "Analisar só"), não só pela Home.
 - **Título do Motor de busca:** com um item escolhido pelo índice vêm só os registros dele (1.065 de 63 coleções), não
   as coleções inteiras; o título diz "Motor de busca do recorte" e, sem recorte, "das N Coleções carregadas".
 - **`npm run test:all` falha com EPERM** ao renomear `public/data/manifest.json` quando o servidor de desenvolvimento
@@ -1615,3 +1618,113 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   com CSS 404, ou HTML antigo com arquivos que já sumiram (página em branco). Passou sozinho em poucos minutos, e o 404
   sai com `no-store`. **Lição:** conferir o site com várias leituras seguidas, não com uma só.
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-18 · Efeitos visuais: Mínimo, Médio e Máximo
+
+- Pedido do dono: escolha de efeitos nas Configurações, acima de Acessibilidade, com o Mínimo voltado a desempenho,
+  velocidade e bateria. Preferência `efeitos` em `services/aparencia.ts` (padrão `maximo`, o visual de antes, para
+  ninguém ver o app mudar sem escolher), atributo `data-efeitos` na raiz e regras em `src/estilos/efeitos.css`.
+- **O que cada nível desliga, a partir das medições de 2026-12-13 e 2026-12-17:** Médio para o fundo (deriva do papel
+  de parede, que custava 25 a 35% de GPU parado, e a rede do Verde Luminoso, desenhada uma vez) e tira a ondulação do
+  vidro. Mínimo, além disso, tira todo `backdrop-filter` e transparência (o vidro vira painel sólido, como no
+  `prefers-reduced-transparency`), o desfoque de 22 px do papel (fica só o céu), o desfoque do carrossel, não monta a
+  rede do Verde Luminoso e liga o movimento reduzido (`reduzir` passa a valer também com `efeitos === 'minimo'`). O
+  interruptor "Pausar animações" continua independente e fica desligado nesse caso, porque mostra a escolha, não o
+  efeito.
+- **`data-glass-ripple` deixou de ser só do `<head>`:** `aplicar()` o põe e tira conforme o nível. Antes ninguém o
+  removia depois da carga.
+- **`efeitos.css` pode ter `backdrop-filter`, mas só `none`:** `tests/cristal.test.ts` passou a conferir isso. O vidro
+  do Cristal é desligado pelas variáveis (`--glass-filter`, `--glass-veu-filtro`), com atributos repetidos para vencer o
+  vidro denso e o botão flutuante; o Verde Luminoso e as classes `backdrop-blur-*` do Tailwind, direto.
+- Armadilha na conferência: ler `getComputedStyle` logo depois do clique, ou com uma transição em curso (a classe
+  `transition` do Tailwind inclui `backdrop-filter`), mostrou desfoque que já tinha saído. Ler depois de um intervalo.
+- Não medido: o ganho do Mínimo e do Médio com `medir-ocioso.mjs` e `medir-desempenho.mjs`. Em aberto.
+- Dependências novas: nenhuma. Tabelas novas: nenhuma. Migrations novas: nenhuma.
+
+## 2026-12-23 · Pacote MCP passa a se chamar `sabemos-mcp`
+
+- **Pasta, pacote, executável e variáveis mudaram:** `ecograd-mcp` → `sabemos-mcp` (0.2.0) e `ECOGRAD_INDICE_*` →
+  `SABEMOS_INDICE_*`; os nomes antigos das variáveis ainda são lidos.
+- **O npm não renomeia pacote:** o nome novo é uma publicação à parte. `sabemos-mcp` 0.2.0 publicado em 23/12/2026 e
+  `ecograd-mcp` marcado como descontinuado, com aviso apontando para ele (continua instalável).
+- **Publicar exige a verificação em duas etapas do dono, no terminal dele:** fora de um terminal interativo, o
+  `npm publish` para com `EOTP`. Logo após publicar, o registro mostra `0.0.0-stage` por alguns minutos; é
+  processamento, não erro. **Lição:** só trocar quem depende do pacote depois que `latest` virar a versão nova.
+- **MCP apontado para uma pasta local quebra quando a pasta muda de lugar** (a configuração ainda citava
+  `Ecology-Graph`). **Lição:** configurar pelo pacote do npm, não pelo caminho do arquivo.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · API e MCP explicados no Sobre
+
+- **A seção mora em `ApiEMcp.tsx`**, com cinco trechos prontos para copiar. O exemplo da API usa o endereço e a chave
+  publicável do próprio build (`config-indice.ts`): se a chave mudar, o exemplo muda junto; sem índice configurado, some.
+- **O endereço do MCP e os comandos aparecem em quatro lugares:** `ApiEMcp.tsx`, `README.md`, `sabemos-mcp/README.md` e
+  `docs/API.md` (corrigido no mesmo dia: eram três antes da URL `/mcp`). Mudou um, mudar os quatro.
+- **O navegador embutido recusa `clipboard.writeText` com o painel oculto.** Serve para ver o aviso de falha; o caminho de
+  sucesso se confere trocando `navigator.clipboard` por um dublê.
+- **`scrollIntoView` rola também a moldura da janela e esconde o cabeçalho na captura.** Para fotografar um trecho,
+  mexer no `scrollTop` do conteúdo.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · Cores sempre distintas nos gráficos
+
+- **A paleta do Cristal tinha 10 dos 28 pares parecidos demais no escuro** (diferença abaixo de 15 em OKLab ×100), porque foi
+  montada a olho, com três azuis e dois cinzas. O Verde Luminoso tinha 3 a 4, e no claro seis cores ficavam abaixo de 3:1
+  sobre o papel. As quatro paletas agora saem de busca numérica e ficam em `SERIES` (`lib/aparencia-graficos.ts`).
+- **`tests/cores-graficos.test.ts` é a trava:** todo par com diferença de 15 ou mais na visão comum e 8 ou mais em protanopia e
+  deuteranopia, 3:1 sobre o painel e distância do cinza de "Demais". Trocar uma cor quase sempre derruba outro par: buscar as
+  oito juntas.
+- **O contorno claro de 1,5 px das barras escondia a cor dos segmentos pequenos.** Barra ficou sem contorno (na cor do
+  painel, ele apagaria os segmentos de 1 ou 2 px); ponto de dispersão tem contorno na cor do painel.
+- **Mais de oito séries não repetem cor sozinha:** barras e setores ganham textura, linhas ficam tracejadas (em
+  `adaptarGrafico`), e na rede radial os grupos a partir do nono dividem o cinza, num só item "Demais (n)" da legenda.
+- **Legenda em HTML não passa pelo `Grafico`:** a da rede radial e a do Radar mostravam as cores antigas, diferentes das do
+  desenho. Fora do `Grafico`, usar `corDoEstilo`.
+- **Escala contínua não usa a paleta de séries.** O mapa de cobertura tem troca própria (`ESCALA_CRISTAL`).
+- **Lição:** desviar da cor ruim em cada gráfico ("Outros usa a sétima") esconde o defeito da paleta. Corrigir na origem.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · Gráficos interativos do UFSCão
+
+- **Dez tipos no bloco `grafico`:** barras, barras deitadas, linha, área, pizza, rosca, blocos, radar, mapa de calor e
+  dispersão (com bolhas). Leitura e desenho saíram de `ufscao-blocos.ts` para `lib/ufscao-grafico.ts`. Tipo novo entra
+  em `NOMES_DOS_TIPOS`, `cabe`, `tiposPossiveis`, `opcaoDoGrafico` e no prompt; o teste cobra que o prompt cite todos.
+- **Quem lê troca o tipo, ordena e empilha sem gastar outra pergunta**, só entre os tipos que os dados sustentam: pizza
+  com duas séries ou com valor negativo, e linha entre nomes, não aparecem.
+- **A legenda do ECharts deixava as outras séries apagadas de vez** ao desligar uma: ele realça a série logo depois de
+  escondê-la, e nada desfaz. `legendHoverLink: false` resolve. **Lição:** testar o clique na legenda junto com
+  `emphasis.focus`, e tirar o mouse antes de olhar.
+- **`setOption` sem mesclar esquece o que a pessoa desligou na legenda.** O bloco guarda a escolha e a devolve em
+  `legend.selected` quando muda o tipo ou a ordem.
+- **`backgroundColor` no rótulo de treemap pinta o bloco inteiro.** Contorno no texto no lugar da pílula.
+- **Só a roda do mouse não amplia:** ela continua rolando a conversa. Zoom é pela barra, pela pinça ou com Ctrl.
+- **Aba oculta congela a animação:** uma captura saiu sem os números das células, que estavam no desenho. Conferir pela
+  lista do ZRender (`getZr().storage.getDisplayList()`) antes de caçar defeito.
+- O pedaço do ECharts, que só desce com gráfico, foi de 236 kB para 266 kB gzip (radar, treemap, zoom e transição).
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · MCP por URL (`/mcp` no Worker)
+
+- **O servidor MCP também responde em `https://sabemos.gustavosimas.com/mcp`**, por Streamable HTTP sem estado e sem login
+  (acervo público, ferramentas só de leitura). As ferramentas ficam em `sabemos-mcp/ferramentas.mjs`, uma vez só:
+  `index.mjs` serve por stdio e `ecograd-web/worker/mcp.ts` por HTTP. Mudar uma ferramenta muda as duas, mas o npm só
+  muda com publicação nova.
+- **Escolhido o transporte do SDK v1, não o `createMcpHandler` da Cloudflare.** O segundo exige `agents` (pede React 19, e
+  o app usa o 18), `@modelcontextprotocol/server` v2 e zod 4: obrigaria a migrar o pacote do npm. O SDK que o pacote já
+  usa tem `WebStandardStreamableHTTPServerTransport`, em `Request`/`Response`, e roda no Worker sem adaptação.
+- **`ferramentas.mjs` não pode importar o SDK nem o `zod`: recebe os dois por parâmetro.** O Workers Builds só instala
+  `ecograd-web/`, e o esbuild procura o import a partir do arquivo, em `sabemos-mcp/node_modules`, que lá não existe. Na
+  máquina de quem desenvolve a pasta existe e o erro não aparece. **Lição:** conferir com `wrangler deploy --dry-run` sem
+  `sabemos-mcp/node_modules`.
+- **O pacote só leva o que está em `files`:** arquivo novo do MCP entra lá, ou o `npx` quebra. Conferir com
+  `npm pack --dry-run`.
+- **Lote JSON-RPC furaria o limite por IP** (até cem chamadas num pedido só). É recusado; já saiu do protocolo em 2025-06-18.
+- **O limite por IP é folgado de propósito** (600 pontos por minuto; ferramenta vale 5, o resto 1): quem usa o conector no
+  claude.ai chega pelos servidores da Anthropic e divide IPs com outras pessoas. Ele é aproximado e conta por centro de
+  dados. Quem protege o banco continua sendo o banco (3 s, só `SELECT`, 1.000 linhas), porque a API direta é pública.
+  Se aparecer `429` para usuário comum nos logs, subir `simple.limit` no `wrangler.jsonc`.
+- **GET em `/mcp` devolve 405.** No modo sem estado, o transporte do SDK abriria um fluxo que nunca recebe nada.
+- CPU por pedido, em Node: mediana abaixo de 1 ms, e 48 ms no primeiro, a frio. O plano gratuito de Workers corta em 10 ms;
+  não medido em produção. Em aberto.
+- Dependências novas em `ecograd-web`: `@modelcontextprotocol/sdk` e `zod` (as do pacote). Binding novo: `LIMITE_MCP`.
+  Tabelas e migrations novas: nenhuma.

@@ -113,9 +113,14 @@ function arquivos(dir: string): string[] {
 test('Cristal: backdrop-filter só no material, e data-glass só nas peças aprovadas, nunca num loop', () => {
   const fontes = arquivos('src');
   // CSS: o filtro do estilo mora em cristal.css; o `.eco-vidro` do Verde Luminoso fica em index.css e é neutralizado no Cristal.
+  // efeitos.css só desliga o desfoque (efeitos mínimos): nele `backdrop-filter` só pode valer `none`.
   for (const f of fontes.filter((f) => f.endsWith('.css'))) {
-    const tem = /backdrop-filter/.test(readFileSync(f, 'utf8'));
-    if (tem) assert.ok(f.endsWith(join('estilos', 'cristal.css')) || f.endsWith('index.css'), `backdrop-filter fora do material: ${f}`);
+    const texto = readFileSync(f, 'utf8');
+    if (f.endsWith(join('estilos', 'efeitos.css'))) {
+      for (const m of texto.matchAll(/backdrop-filter:\s*([^;]+);/g)) assert.equal(m[1].trim(), 'none', `efeitos.css liga desfoque: ${m[1]}`);
+      continue;
+    }
+    if (/backdrop-filter/.test(texto)) assert.ok(f.endsWith(join('estilos', 'cristal.css')) || f.endsWith('index.css'), `backdrop-filter fora do material: ${f}`);
   }
   const APROVADAS: Record<string, number> = {
     'components/layout/Janela.tsx': 2, 'components/layout/TutorialModal.tsx': 2, 'components/layout/BarraInferior.tsx': 1, 'components/layout/BuscaGlobal.tsx': 2,

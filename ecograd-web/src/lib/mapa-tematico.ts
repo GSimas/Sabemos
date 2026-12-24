@@ -38,7 +38,7 @@ export const LEITURA_QUADRANTE_TEMATICO: Record<QuadranteTematico, string> = {
 
 export const CORES_QUADRANTE_TEMATICO: Record<QuadranteTematico, string> = {
   'Temas Motores': '#8FCF3E',
-  'Temas de Nicho': '#F5BD59',
+  'Temas de Nicho': '#E9A13B',
   'Temas Básicos': '#55BADC',
   'Temas Emergentes / Declínio': '#E56D45',
 };

@@ -20,13 +20,15 @@
         r.dataset.contraste = p.contraste === 'alto' ? 'alto' : 'padrao';
         r.dataset.tamanho = p.tamanho === 'pequeno' || p.tamanho === 'medio' || p.tamanho === 'grande' ? p.tamanho
           : mm('(max-width: 639.98px)') ? 'pequeno' : 'medio';
-        r.dataset.movimento = p.movimento === 'reduzido' || mm('(prefers-reduced-motion: reduce)') ? 'reduzido' : 'padrao';
+        var efeitos = p.efeitos === 'minimo' || p.efeitos === 'medio' ? p.efeitos : 'maximo';
+        r.dataset.efeitos = efeitos;
+        r.dataset.movimento = p.movimento === 'reduzido' || efeitos === 'minimo' || mm('(prefers-reduced-motion: reduce)') ? 'reduzido' : 'padrao';
         // Interruptores de acessibilidade que só mudam o CSS (ATRIBUTOS, em aparencia.ts).
         ['espacoTexto', 'sublinharLinks', 'focoReforcado', 'cursorGrande'].forEach(function (a) { if (p[a] === true) r.dataset[a] = ''; });
         if (p.estilo !== 'verde') r.dataset.look = 'glass';
         else document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = l.href.replace(/(\.\w+)$/, '-verde$1'); });
-        // Ondulação do Cristal: só no Chromium (`userAgentData` existe só lá, em https ou localhost).
-        if ('userAgentData' in navigator) r.setAttribute('data-glass-ripple', '');
+        // Ondulação do Cristal: só nos efeitos máximos e no Chromium (`userAgentData` existe só lá, em https ou localhost).
+        if (efeitos === 'maximo' && 'userAgentData' in navigator) r.setAttribute('data-glass-ripple', '');
       })();
     </script>
   </head>

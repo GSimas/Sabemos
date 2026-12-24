@@ -14,8 +14,7 @@ import { SemLigacao } from './ProducaoDoPrograma';
 
 const n = (x: number) => x.toLocaleString('pt-BR');
 const PAPEIS = [['docente', 'Docente'], ['discente', 'Discente'], ['egresso', 'Egresso'], ['externo', 'Participante externo'], ['posdoc', 'Pós-doc']] as const;
-/** Cores da paleta que seguem distintas também no Cristal, em que a quarta é quase igual à primeira. */
-const COR_DO_TIPO = { artigo: 0, anais: 1, livro: 2, capitulo: 6 } as const;
+const COR_DO_TIPO = { artigo: 0, anais: 1, livro: 2, capitulo: 3 } as const;
 const ACESSO = [['diamond', 'Aberto, sem taxa (diamante)'], ['gold', 'Aberto (dourado)'], ['hybrid', 'Aberto em revista paga (híbrido)'],
   ['bronze', 'Leitura livre, sem licença (bronze)'], ['green', 'Aberto em repositório (verde)'], ['closed', 'Fechado']] as const;
 

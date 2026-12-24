@@ -12,6 +12,8 @@ import { GrupoOpcoes } from '@/components/ui/Tabs';
 import { prepararRadarForesight, segmentarPorKMeans, segmentarPorPercentil } from '@/lib/foresight-math';
 import { Atividade } from '@/components/ui/Atividade';
 import { useSnaWorker, useAtividade, emExecucao } from '@/hooks/useSnaWorker';
+import { corDoEstilo } from '@/lib/aparencia-graficos';
+import { useAparencia } from '@/services/aparencia';
 import { useSabemosStore } from '@/stores/useSabemosStore';
 import type { ForesightRow, Quadrante, TipoForesight } from '@/types';
 import { CabecalhoBloco, chaveJanela } from '@/components/ui/BlocoEmJanela';
@@ -27,6 +29,7 @@ const QUADRANTES: Quadrante[] = ['↗ Tendência', '↖ Sinal Fraco', '↘ Mains
  * Transcrição de pages/1_Avançado.py:935-1160.
  */
 export function RadarForesight() {
+  const { claro, estilo } = useAparencia();
   const docs = useSabemosStore((s) => s.docs);
   const snaGlobal = useSabemosStore((s) => s.snaGlobal);
   const tipo = useSabemosStore((s) => s.tipoForesight);
@@ -273,7 +276,7 @@ export function RadarForesight() {
             {QUADRANTES.map((q) => (
               <Card key={q} className="space-y-1">
                 <p className="flex items-start gap-2 text-sm font-semibold text-slate-200">
-                  <span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-full border border-slate-500" style={{backgroundColor:CORES_QUADRANTE[q]}} />
+                  <span aria-hidden="true" className="mt-1 h-3 w-3 shrink-0 rounded-full border border-slate-500" style={{backgroundColor:corDoEstilo(CORES_QUADRANTE[q], claro, estilo === 'cristal')}} />
                   {LEITURA_QUADRANTE[q]}
                 </p>
                 <p className="text-2xl font-bold tabular-nums">{porQuadrante.get(q)?.length ?? 0}</p>

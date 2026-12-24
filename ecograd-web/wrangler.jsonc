@@ -2,7 +2,7 @@
 // e as funções que antes eram Netlify Functions (netlify/functions/*).
 //
 // - Os arquivos saem do `npm run build` e são servidos sem passar pelo Worker.
-//   O Worker recebe /api/* e /.netlify/functions/* e o que não existe em dist/:
+//   O Worker recebe /mcp, /api/* e /.netlify/functions/* e o que não existe em dist/:
 //   rota do app vira index.html, arquivo que falta vira 404 (worker/index.ts).
 // - Cabeçalhos de cache e segurança dos estáticos: public/_headers.
 // - Fora do deploy: public/.assetsignore (as bases completas passam do limite de
@@ -19,12 +19,18 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/.netlify/functions/*"]
+    "run_worker_first": ["/mcp", "/api/*", "/.netlify/functions/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "COTA_CORTESIA", "class_name": "CotaCortesia" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CotaCortesia"] }],
+  // Limite do /mcp por IP, em pontos por minuto e por centro de dados da Cloudflare:
+  // chamar ferramenta vale 5 e o resto 1 (worker/mcp.ts), ou seja, 120 ferramentas por
+  // minuto. É folgado de propósito: quem usa o conector no claude.ai chega pelos
+  // servidores da Anthropic, e muita gente divide os mesmos IPs.
+  // O namespace_id não pode repetir em outro Worker da conta (o contador seria dividido).
+  "ratelimits": [{ "name": "LIMITE_MCP", "namespace_id": "20261223", "simple": { "limit": 600, "period": 60 } }],
   "routes": [{ "pattern": "sabemos.gustavosimas.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }

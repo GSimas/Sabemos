@@ -11,14 +11,14 @@ test('chart theme and reduced motion preserve data, categories, functions and or
   const result = adaptarGrafico(source,true,true);
   assert.notEqual(result,source);assert.equal(result.textStyle.color,'#2A3732');assert.equal(result.tooltip.backgroundColor,'#F8F7F2');
   assert.equal(result.tooltip.formatter,formatter);assert.deepEqual(result.xAxis.data,source.xAxis.data);assert.deepEqual(result.series[0].data,source.series[0].data);
-  assert.equal(result.series[0].itemStyle.color,'#E56D45');assert.equal(result.series[0].animation,false);assert.equal(source.animation,true);assert.equal(source.textStyle.color,'#CBD2CE');
+  assert.equal(result.series[0].itemStyle.color,'#FA5612');assert.equal(result.series[0].animation,false);assert.equal(source.animation,true);assert.equal(source.textStyle.color,'#CBD2CE');
 });
 test('invalid or old appearance preferences fall back without admitting arbitrary fields', () => {
   const acessos = {espacoTexto:false,sublinharLinks:false,focoReforcado:false,cursorGrande:false,guiaLeitura:false,vlibras:false};
-  const padrao = {tema:'escuro',fonte:'sem-serifa',tamanho:'medio',movimento:'sistema',contraste:'padrao',estilo:'cristal',...acessos};
+  const padrao = {tema:'escuro',fonte:'sem-serifa',tamanho:'medio',movimento:'sistema',contraste:'padrao',estilo:'cristal',efeitos:'maximo',...acessos};
   // `densidade` é a preferência aposentada: valores gravados antes são ignorados, não migrados.
   assert.deepEqual(validarAparencia({tema:'invalido',densidade:'compacta',fonte:'dislexica',tamanho:'grande',movimento:'reduzido',contraste:'alto',rascunho:'privado'}),
-    {tema:'escuro',fonte:'dislexica',tamanho:'grande',movimento:'reduzido',contraste:'alto',estilo:'cristal',...acessos});
+    {tema:'escuro',fonte:'dislexica',tamanho:'grande',movimento:'reduzido',contraste:'alto',estilo:'cristal',efeitos:'maximo',...acessos});
   // Interruptores de acessibilidade: só `true` liga; qualquer outro valor gravado desliga.
   assert.deepEqual(validarAparencia({vlibras:true,guiaLeitura:'sim',cursorGrande:1,espacoTexto:true}),
     {...padrao,vlibras:true,espacoTexto:true});
@@ -26,6 +26,9 @@ test('invalid or old appearance preferences fall back without admitting arbitrar
   // O antigo `padrao` (antes do Cristal virar o de partida) e valores inválidos caem no Cristal.
   assert.equal(validarAparencia({estilo:'padrao'}).estilo,'cristal');
   assert.equal(validarAparencia({estilo:'liquido'}).estilo,'cristal');
+  assert.equal(validarAparencia({efeitos:'minimo'}).efeitos,'minimo');
+  assert.equal(validarAparencia({efeitos:'medio'}).efeitos,'medio');
+  assert.equal(validarAparencia({efeitos:'turbo'}).efeitos,'maximo');
   assert.deepEqual(validarAparencia(null), padrao);
   assert.deepEqual(validarAparencia({fonte:'gotica',tamanho:'gigante',contraste:'medio'}), padrao);
 });
@@ -67,4 +70,7 @@ test('system reduced motion always takes priority; system theme follows OS witho
   assert.deepEqual(resolverAparencia(base,false,false),{claro:false,reduzir:false});
   assert.deepEqual(resolverAparencia({...base,tema:'escuro'},true,true),{claro:false,reduzir:true});
   assert.deepEqual(resolverAparencia({...base,tema:'claro',movimento:'reduzido'},false,false),{claro:true,reduzir:true});
+  // Efeitos mínimos param o movimento; médio e máximo seguem o controle e o sistema.
+  assert.deepEqual(resolverAparencia({...base,efeitos:'minimo'},false,false),{claro:false,reduzir:true});
+  assert.deepEqual(resolverAparencia({...base,efeitos:'medio'},false,false),{claro:false,reduzir:false});
 });

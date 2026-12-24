@@ -1,0 +1,48 @@
+/*
+ * Efeitos visuais (Configurações → Efeitos visuais). `data-efeitos` na raiz, posto pelo
+ * script do <head> antes da primeira pintura e por `services/aparencia.ts`.
+ *
+ *   maximo  nada aqui: o app como foi desenhado (papel de parede em movimento e
+ *           ondulação no vidro, que só existe com `data-glass-ripple`).
+ *   medio   o fundo fica parado: o papel de parede sem deriva aqui, e a rede do Verde
+ *           Luminoso parada no FundoDinamico. O <head> não põe `data-glass-ripple`.
+ *   minimo  além disso, nenhum desfoque nem transparência, e nenhum movimento: o
+ *           movimento reduzido vem junto (`reduzir`, em aparencia.ts), a rede do Verde
+ *           Luminoso nem monta, e o papel de parede do Cristal fica só com o céu.
+ *
+ * Medido em 2026-12-17 (aprendizados.md): com a tela parada o papel de parede animado
+ * custa 25 a 35% de GPU, e a ondulação é o que mais pesa nas interações do Cristal.
+ * Os seletores levam especificidade de sobra para vencer as regras de cristal.css e
+ * index.css sem depender da ordem dos arquivos.
+ */
+
+/* ── Médio e mínimo: fundo parado ── */
+:root:is([data-efeitos="medio"], [data-efeitos="minimo"]) .wall-drift { animation: none !important; }
+
+/* ── Mínimo ── */
+
+/* Papel de parede: só o degradê do céu, sem as formas e sem o desfoque de 22 px de um
+   SVG de tela cheia. O esmaecimento do repouso continua (opacidade do mesmo SVG). */
+:root[data-efeitos="minimo"] .cristal-papel .wallpaper { filter: none; }
+:root[data-efeitos="minimo"] .cristal-papel .wallpaper > :not(defs, rect) { display: none; }
+
+/* Vidro do Cristal vira painel sólido, como no `prefers-reduced-transparency`. Os
+   atributos repetidos vencem o vidro denso e o botão flutuante (cristal.css). */
+:root[data-look="glass"][data-efeitos="minimo"]:not([data-contraste="alto"])[data-efeitos][data-efeitos]
+  :is([data-glass], .eco-metric-tooltip, .driver-popover.eco-tour) {
+  --glass-tint: rgb(var(--eco-panel));
+  --glass-opacity: 100%;
+  --glass-sheen: 0%;
+  --glass-filter: none;
+}
+:root[data-look="glass"][data-efeitos="minimo"] .eco-dialog-overlay.eco-dialog-overlay.eco-dialog-overlay { --glass-veu-filtro: none; }
+
+/* Verde Luminoso e utilitárias do Tailwind: sem desfoque; o vidro antigo fica quase opaco. */
+:root[data-efeitos="minimo"] :is(.eco-vidro, [class*="backdrop-blur"]) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-efeitos="minimo"] .eco-vidro { background-color: rgb(var(--eco-panel) / .98); }
+
+/* Carrossel do Dashboard: os itens das pontas esmaecem sem desfoque (um filtro por item). */
+:root[data-efeitos="minimo"] .eco-carrossel-item { filter: none; will-change: auto; }

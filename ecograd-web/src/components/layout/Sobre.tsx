@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BadgeCheck, Cog, Database, DatabaseZap, Dog, Download, Github, GraduationCap, HandHeart, ListFilter, Microscope, Network, Route, Scale, Telescope, type LucideIcon } from 'lucide-react';
+import { ApiEMcp } from './ApiEMcp';
 import { TituloSecao } from './Janela';
 
 /** Os três passos do fluxo, mostrados no "Sobre". */
@@ -61,6 +62,7 @@ export function ConteudoSobre() {
         <p className="text-sm leading-relaxed text-slate-300">O Sabemos analisa um recorte local do repositório, com lacunas de metadados e possíveis sobreposições. Ele não representa toda a produção atual da UFSC. O Panorama UFSC completo traz o acervo inteiro em números e uma consulta institucional independente à CAPES; dados de um programa só são atribuídos a uma coleção quando há vínculo documentado por código.</p>
         <p className="text-sm leading-relaxed text-slate-300">O UFSCão, consultor de IA, responde sobre o acervo inteiro em Conversar, na tela inicial, e sobre as coleções carregadas no botão do canto inferior direito. Nos dois casos usa a chave de API do provedor que você escolher. Ele é uma inteligência artificial generativa: recebe contexto limitado da análise e pode errar, inclusive inventando trabalhos e nomes. Explore as fontes para confirmar suas respostas. Textos e resultados permanecem na sessão, salva automaticamente neste navegador.</p>
       </section>
+      <ApiEMcp />
       <section className="space-y-3 border-t border-eco-border pt-5">
         <TituloSecao icone={GraduationCap}>Pesquisa</TituloSecao>
         <p className="text-sm leading-relaxed text-slate-300">O Sabemos faz parte da tese de doutorado em andamento de Gustavo Simas da Silva.</p>

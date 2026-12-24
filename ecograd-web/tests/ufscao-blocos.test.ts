@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {lerGrafico, limparMermaid, opcaoDoGrafico, partesDaResposta, textoSemBlocos} from '../src/lib/ufscao-blocos';
+import {limparMermaid, partesDaResposta, textoSemBlocos} from '../src/lib/ufscao-blocos';
+import {lerGrafico, NOMES_DOS_TIPOS, opcaoDoGrafico, ordenarGrafico, tabelaDoGrafico, tiposPossiveis, type TipoDeGrafico} from '../src/lib/ufscao-grafico';
+import {adaptarGrafico} from '../src/lib/aparencia-graficos';
 import {REGRA_HABILIDADES} from '../src/lib/ufscao-habilidades';
 import {citacoesInvalidas} from '../src/lib/ufscao-acervo';
 import {historicoEnviado, LIMITE_HISTORICO} from '../src/lib/ia-contexto';
@@ -20,8 +22,10 @@ test('a resposta se divide em texto, gráfico e diagrama, e cerca de outra lingu
 });
 
 test('o exemplo do prompt é um gráfico válido, e número em bloco não conta como citação',()=>{
- const exemplo=partesDaResposta(REGRA_HABILIDADES).find(p=>p.tipo==='grafico')!;
- const g=lerGrafico(exemplo.conteudo)!;
+ const exemplos=partesDaResposta(REGRA_HABILIDADES).filter(p=>p.tipo==='grafico').map(p=>lerGrafico(p.conteudo));
+ assert.deepEqual(exemplos.map(e=>e?.tipo),['barras','dispersao']);
+ for(const t of Object.keys(NOMES_DOS_TIPOS))assert.match(REGRA_HABILIDADES,new RegExp(`\\b${t}\\b`),`o prompt ensina ${t}`);
+ const g=exemplos[0]!;
  assert.equal(g.categorias.length,3);
  assert.equal((opcaoDoGrafico(g).series as unknown[]).length,1);
  const resposta=`Veja [1].\n\`\`\`grafico\n{"tipo":"linha","categorias":["a"],"series":[{"valores":[99]}]}\n\`\`\``;
@@ -33,9 +37,59 @@ test('gráfico com dados que não fecham é recusado em vez de desenhado errado'
  assert.ok(lerGrafico(GRAFICO));
  assert.ok(lerGrafico(GRAFICO.replace('[12,5]','[12,null,]')),'vírgula sobrando não derruba');
  for(const ruim of ['[12]','[12,"5"]','[12,5,7]','"12"'])assert.equal(lerGrafico(GRAFICO.replace('[12,5]',ruim)),null,ruim);
- for(const ruim of ['','null','[]','{"tipo":"radar"}',GRAFICO.replace('barras','mapa')])assert.equal(lerGrafico(ruim),null,ruim);
+ for(const ruim of ['','null','[]','{"tipo":"radar"}',GRAFICO.replace('barras','radar'),GRAFICO.replace('barras','constructor'),GRAFICO.replace('barras','mapa')])assert.equal(lerGrafico(ruim),null,ruim);
  assert.equal(lerGrafico(GRAFICO.replace('barras','pizza').replace('[12,5]','[12,-5]')),null);
  assert.equal(lerGrafico(GRAFICO.replace('"a"','"[[Silva, Ana]]"'))!.categorias[0],'Silva, Ana');
+});
+
+const ler=(o:object)=>lerGrafico(JSON.stringify(o));
+const DUAS={tipo:'barras',categorias:['Ana','Rui','Lia'],series:[{nome:'Teses',valores:[1,9,null]},{nome:'TCC',valores:[3,2,4]}]};
+const PONTOS={tipo:'scatter',eixo_x:'Ano',eixo_y:'Obras',series:[{nome:'A',pontos:[{nome:'[[Silva, Ana]]',x:2001,y:1500,tamanho:4},{nome:'Rui',x:2024,y:3}]}]};
+
+test('todo tipo oferecido vira opção do ECharts, com destaque no hover e cor nos dois estilos',()=>{
+ for(const base of [DUAS,{...DUAS,series:DUAS.series.slice(0,1)},{...DUAS,categorias:['2021','2022','2023']},PONTOS]){
+  const g=ler(base)!;const tipos=tiposPossiveis(g);
+  assert.ok(tipos.includes(g.tipo));
+  for(const tipo of tipos){
+   const o=opcaoDoGrafico({...g,tipo});
+   for(const s of o.series as Array<{emphasis?:object;id?:string}>){assert.ok(s.emphasis,`${tipo} reage ao mouse`);assert.ok(s.id);}
+   for(const cristal of [true,false])assert.ok(adaptarGrafico(o,true,false,cristal),tipo);
+  }
+ }
+});
+
+test('só se oferece o tipo que os dados sustentam',()=>{
+ const tipos=(o:object)=>tiposPossiveis(ler(o)!);
+ assert.ok(!tipos(DUAS).some(t=>['pizza','rosca','blocos','linha','area'].includes(t)),'duas séries de nomes');
+ assert.ok(tipos({...DUAS,series:DUAS.series.slice(0,1)}).includes('pizza'));
+ assert.ok(tipos({...DUAS,categorias:['2021','2022','2023']}).includes('linha'));
+ assert.ok(!tipos({...DUAS,series:[{nome:'saldo',valores:[1,-2,3]}]}).includes('pizza'),'negativo não é parte de um todo');
+ assert.deepEqual(tipos(PONTOS),['dispersao']);
+});
+
+test('ordenar leva cada valor com a sua categoria',()=>{
+ const g=ordenarGrafico(ler(DUAS)!);
+ assert.deepEqual(g.categorias,['Rui','Ana','Lia']);
+ assert.deepEqual(g.series.map(s=>s.valores),[[9,1,null],[2,3,4]]);
+});
+
+test('dispersão: ponto sem número é recusado, e ano não ganha ponto de milhar',()=>{
+ const g=ler(PONTOS)!;
+ assert.equal(g.series[0].pontos![0].nome,'Silva, Ana');
+ const {linhas,colunas}=tabelaDoGrafico(g);
+ assert.equal(linhas[0].x,'2001');assert.equal(linhas[0].y,'1.500');
+ assert.deepEqual(colunas.map(c=>c.rotulo),['Ponto','Ano','Obras','Tamanho']);
+ for(const ruim of [{x:'1',y:2},{x:1},null,{x:1,y:2,tamanho:-1}])assert.equal(ler({tipo:'dispersao',series:[{nome:'A',pontos:[ruim]}]}),null);
+ assert.equal(ler({tipo:'dispersao',series:[{nome:'A',pontos:[]}]}),null);
+ assert.equal(ler({...PONTOS,tipo:'Dispersão'})!.tipo,'dispersao');
+});
+
+test('gráfico longo abre numa janela percorrível: o trecho recente no tempo, o topo num ranking',()=>{
+ const n=70,valores=Array.from({length:n},(_,i)=>i);
+ const zoom=(tipo:TipoDeGrafico,categorias:string[])=>(opcaoDoGrafico(ler({tipo,categorias,series:[{nome:'n',valores}]})!).dataZoom as Array<{startValue:number;endValue:number}>)[0];
+ assert.equal(zoom('barras',valores.map(i=>String(1950+i))).endValue,n-1);
+ assert.equal(zoom('barras_horizontais',valores.map(i=>`Nome ${i}`)).startValue,0);
+ assert.equal(opcaoDoGrafico(ler(DUAS)!).dataZoom,undefined);
 });
 
 test('o diagrama chega ao Mermaid sem configuração, cor nem endereço',()=>{

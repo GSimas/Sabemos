@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
-import { AArrowDown, AArrowUp, ALargeSmall, Contrast, Focus, Gem, Hand, Leaf, Monitor, Moon, MousePointer2, Pause, ScanText, Space, Sun, Type, Underline, type LucideIcon } from 'lucide-react';
+import { AArrowDown, AArrowUp, ALargeSmall, Contrast, Focus, Gem, Hand, Leaf, Monitor, Moon, MousePointer2, Pause, ScanText, Space, Sparkle, Sparkles, Sun, Type, Underline, Zap, type LucideIcon } from 'lucide-react';
 import { ConfiguracaoIA } from '@/components/chat/ConfiguracaoIA';
 import { Expander } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 import { lerConfigIA, provedorPorId, validarConfigIA } from '@/lib/provedores-ia';
-import { useAparencia, type Estilo, type Tamanho, type Tema } from '@/services/aparencia';
+import { useAparencia, type Efeitos, type Estilo, type Tamanho, type Tema } from '@/services/aparencia';
 
 /** `nome`: nome acessível quando o rótulo curto não diz o que a opção faz. */
 interface Opcao<T> { valor: T; rotulo: string; icone: LucideIcon; nome?: string }
@@ -23,15 +23,25 @@ const ESTILOS: Opcao<Estilo>[] = [
   { valor: 'cristal', rotulo: 'Cristal', icone: Gem, nome: 'Cristal: moldura de vidro translúcido' },
   { valor: 'verde', rotulo: 'Verde Luminoso', icone: Leaf, nome: 'Verde Luminoso: painéis opacos sobre a malha' },
 ];
+const EFEITOS: Opcao<Efeitos>[] = [
+  { valor: 'minimo', rotulo: 'Mínimo', icone: Zap, nome: 'Mínimo: mais rápido e economiza bateria' },
+  { valor: 'medio', rotulo: 'Médio', icone: Sparkle, nome: 'Médio: vidro e transições, fundo parado' },
+  { valor: 'maximo', rotulo: 'Máximo', icone: Sparkles, nome: 'Máximo: todos os efeitos' },
+];
+const SOBRE_EFEITOS: Record<Efeitos, string> = {
+  minimo: 'Sem desfoque, transparência nem animações, e o fundo parado: o mais rápido e o que menos gasta bateria.',
+  medio: 'Vidro e transições, com o fundo parado e o vidro sem ondulação.',
+  maximo: 'Tudo ligado: fundo em movimento e ondulação no vidro. É o que mais pesa.',
+};
 
 /** Grupo de botões exclusivos — o papel `radiogroup` mantém a semântica da escolha única. */
-function Grupo<T extends string>({ titulo, opcoes, valor, onChange }: {
-  titulo: string; opcoes: Opcao<T>[]; valor: T; onChange: (v: T) => void;
+function Grupo<T extends string>({ titulo, opcoes, valor, onChange, descricao }: {
+  titulo: string; opcoes: Opcao<T>[]; valor: T; onChange: (v: T) => void; descricao?: string;
 }) {
   const id = useId();
   return <fieldset className="space-y-1.5">
     <legend id={id} className="text-xs font-medium uppercase tracking-wide text-slate-400">{titulo}</legend>
-    <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap gap-1.5">
+    <div role="radiogroup" aria-labelledby={id} aria-describedby={descricao ? `${id}d` : undefined} className="flex flex-wrap gap-1.5">
       {opcoes.map(({ valor: v, rotulo, icone: Icone, nome }) => {
         const ativo = v === valor;
         return <button
@@ -48,6 +58,7 @@ function Grupo<T extends string>({ titulo, opcoes, valor, onChange }: {
         </button>;
       })}
     </div>
+    {descricao && <p id={`${id}d`} className="text-[.7rem] leading-snug text-slate-400">{descricao}</p>}
   </fieldset>;
 }
 
@@ -132,14 +143,15 @@ function ProvedorDeIA() {
 
 /** As preferências de aparência, o provedor de IA e o convite do tour (aba Configurações). */
 export function Aparencia() {
-  const { tema, tamanho, contraste, estilo, reduzir, claro, erro, definir } = useAparencia();
+  const { tema, tamanho, contraste, estilo, efeitos, reduzir, claro, erro, definir } = useAparencia();
   return (
     <div className="space-y-4">
       <Grupo titulo="Tema" opcoes={TEMAS} valor={tema} onChange={(v) => definir({ tema: v })} />
       <Grupo titulo="Estilo" opcoes={ESTILOS} valor={estilo} onChange={(v) => definir({ estilo: v })} />
       <Grupo titulo="Tamanho da fonte" opcoes={TAMANHOS} valor={tamanho} onChange={(v) => definir({ tamanho: v })} />
+      <Grupo titulo="Efeitos visuais" opcoes={EFEITOS} valor={efeitos} onChange={(v) => definir({ efeitos: v })} descricao={SOBRE_EFEITOS[efeitos]} />
       <Acessibilidade />
-      <p role="status" className="info">Tema {claro ? 'claro' : 'escuro'} · estilo {estilo === 'cristal' ? 'Cristal' : 'Verde Luminoso'} · {contraste === 'alto' ? 'alto contraste' : 'contraste padrão'} · {reduzir ? 'movimento reduzido' : 'movimento conforme os controles'}. {erro ? 'Ajustes ativos nesta página.' : 'Preferências salvas neste navegador.'}</p>
+      <p role="status" className="info">Tema {claro ? 'claro' : 'escuro'} · estilo {estilo === 'cristal' ? 'Cristal' : 'Verde Luminoso'} · {contraste === 'alto' ? 'alto contraste' : 'contraste padrão'} · efeitos {efeitos === 'minimo' ? 'mínimos' : efeitos === 'medio' ? 'médios' : 'máximos'} · {reduzir ? 'movimento reduzido' : 'movimento conforme os controles'}. {erro ? 'Ajustes ativos nesta página.' : 'Preferências salvas neste navegador.'}</p>
       {erro && <p role="alert" className="aviso">O navegador não permitiu salvar as preferências. Os ajustes continuam ativos até recarregar.</p>}
       <ProvedorDeIA />
     </div>

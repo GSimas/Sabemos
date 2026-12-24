@@ -102,10 +102,13 @@ export default function App() {
   // recomeçar com outro sorteio de pontos e outro worker.
   // No estilo Cristal o desenho é o papel de parede (sem worker nem canvas); fora
   // da Home, onde as páginas de análise escrevem direto no fundo, fica em repouso.
+  // Com efeitos mínimos o Verde Luminoso fica sem a rede (nem worker nem canvas); o papel
+  // do Cristal continua, só com o céu (src/estilos/efeitos.css).
   const cristal = useAparencia((s) => s.estilo === 'cristal');
+  const semRede = useAparencia((s) => s.efeitos === 'minimo');
   const aba = abaDaPagina(paginaPedida);
   const papel = cristal ? <PapelDeParede repouso={aba !== 'inicio'} /> : null;
-  const fundo = cristal ? null : <FundoDinamico className="fixed inset-0" veu={false} />;
+  const fundo = cristal || semRede ? null : <FundoDinamico className="fixed inset-0" veu={false} />;
   const analysisId = useSabemosStore((s) => s.analysisId);
 
   const naoEncontrada = page === 'nao-encontrada';

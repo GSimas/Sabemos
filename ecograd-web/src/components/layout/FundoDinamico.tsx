@@ -147,7 +147,8 @@ function animarNaPagina(canvas: HTMLCanvasElement, host: HTMLElement, estado: Mu
 export function FundoDinamico({ className, veu = true }: { className?: string; veu?: boolean }) {
   const hospedeiro = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const reduzir = useAparencia((s) => s.reduzir);
+  // Fora dos efeitos máximos a rede fica parada: desenha uma vez e só redesenha se algo mudar.
+  const reduzir = useAparencia((s) => s.reduzir || s.efeitos !== 'maximo');
   const claro = useAparencia((s) => s.claro);
   const estado = useRef<Estado>({ reduzir, cores: null, sujo: true });
 

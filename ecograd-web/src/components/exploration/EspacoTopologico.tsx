@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Box } from 'lucide-react';
 import { Aviso, Card } from '@/components/ui/primitives';
 import { Grafico, TEMA_GRAFICO } from '@/components/ui/Chart';
+import { COR_DOS_DEMAIS } from '@/lib/tema-grafico';
 import { GrupoOpcoes } from '@/components/ui/Tabs';
 import { useSessionField } from '@/hooks/useSessionField';
 import { useAparencia } from '@/services/aparencia';
@@ -80,6 +81,7 @@ export function EspacoTopologico() {
 
   const option = useMemo<EChartsOption>(() => {
     const paleta = TEMA_GRAFICO.paleta;
+    const nomeados = grupos.filter((g) => g.nome !== 'Demais comunidades');
     const corDoEixo = claro ? '#6E7B75' : '#4D5954';
     const corDoTexto = claro ? '#2A3732' : '#CBD2CE';
     const eixo = (i: number) => ({
@@ -139,7 +141,7 @@ export function EspacoTopologico() {
           animation: !reduzir,
         },
       },
-      series: grupos.map((grupo, i) => ({
+      series: grupos.map((grupo) => ({
         name: grupo.nome,
         type: 'scatter3D' as const,
         symbolSize: 8,
@@ -150,7 +152,7 @@ export function EspacoTopologico() {
           symbolSize: Math.min(26, 5 + Math.sqrt(Math.max(ponto.Grau, 1)) * 1.6),
         })),
         itemStyle: {
-          color: grupo.nome === 'Demais comunidades' ? '#6E7B75' : paleta[i % paleta.length],
+          color: grupo.nome === 'Demais comunidades' ? COR_DOS_DEMAIS : paleta[nomeados.indexOf(grupo)],
           opacity: 0.85,
         },
         emphasis: { itemStyle: { color: '#E9A13B' }, label: { show: true, formatter: (p: unknown) => (p as { data: { ponto: PontoTopologico } }).data.ponto.Item, color: corDoTexto } },
