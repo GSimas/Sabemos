@@ -1653,3 +1653,15 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **MCP apontado para uma pasta local quebra quando a pasta muda de lugar** (a configuração ainda citava
   `Ecology-Graph`). **Lição:** configurar pelo pacote do npm, não pelo caminho do arquivo.
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · API e MCP explicados no Sobre
+
+- **A seção mora em `ApiEMcp.tsx`**, com três trechos prontos para copiar. O exemplo da API usa o endereço e a chave
+  publicável do próprio build (`config-indice.ts`): se a chave mudar, o exemplo muda junto; sem índice configurado, some.
+- **Nome do pacote e comando de instalação aparecem em três lugares:** `ApiEMcp.tsx`, `README.md` e
+  `sabemos-mcp/README.md`. Mudou um, mudar os três.
+- **O navegador embutido recusa `clipboard.writeText` com o painel oculto.** Serve para ver o aviso de falha; o caminho de
+  sucesso se confere trocando `navigator.clipboard` por um dublê.
+- **`scrollIntoView` rola também a moldura da janela e esconde o cabeçalho na captura.** Para fotografar um trecho,
+  mexer no `scrollTop` do conteúdo.
+- Dependências, tabelas e migrations novas: nenhuma.
