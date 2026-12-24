@@ -7,8 +7,7 @@ import { ChartColumn, TrendingUp } from 'lucide-react';
 
 const TITULO = 'Produção ao longo dos anos';
 const NIVEIS = ['Teses', 'Dissertações', 'TCC', 'Outros'] as const;
-/** A quarta cor da paleta é quase igual à primeira no Cristal: "Outros" usa a sétima. */
-const cor = (n: typeof NIVEIS[number]) => TEMA_GRAFICO.paleta[n === 'Outros' ? 6 : NIVEIS.indexOf(n)];
+const cor = (n: typeof NIVEIS[number]) => TEMA_GRAFICO.paleta[NIVEIS.indexOf(n)];
 
 /**
  * Registros do recorte no tempo: barras por ano, empilhadas por tipo de trabalho, ou linhas acumuladas (pedido do

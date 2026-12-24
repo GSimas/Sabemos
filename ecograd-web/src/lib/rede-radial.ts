@@ -20,7 +20,7 @@
  * para que a interface possa declará-lo.
  */
 import type { EChartsOption } from 'echarts';
-import { TEMA_GRAFICO } from './tema-grafico';
+import { COR_DOS_DEMAIS, TEMA_GRAFICO } from './tema-grafico';
 import type { Documento } from '@/types';
 
 export type ModoRadial = 'supervisao' | 'palavras' | 'macrotemas';
@@ -373,6 +373,9 @@ export interface OpcoesDesenhoRadial {
   paraExportacao?: boolean;
 }
 
+/** Acabadas as cores, os grupos menores dividem o cinza, e a legenda os junta. */
+export const corDoGrupo = (i: number) => TEMA_GRAFICO.paleta[i] ?? COR_DOS_DEMAIS;
+
 export function opcaoRedeRadial(
   rede: RedeRadial,
   focais: ReadonlySet<string> = new Set(),
@@ -424,7 +427,7 @@ export function opcaoRedeRadial(
       circular: { rotateLabel: true },
       categories: rede.grupos.map((g, i) => ({
         name: g,
-        itemStyle: { color: TEMA_GRAFICO.paleta[i % TEMA_GRAFICO.paleta.length] },
+        itemStyle: { color: corDoGrupo(i) },
       })),
       data: rede.nos.map((n) => ({
         id: n.id,

@@ -6,8 +6,10 @@ import { GrupoOpcoes } from '@/components/ui/Tabs';
 import { SelectBusca } from '@/components/ui/MultiSelect';
 import { useSessionField } from '@/hooks/useSessionField';
 import { useSabemosStore } from '@/stores/useSabemosStore';
-import { construirRedeRadial, opcaoRedeRadial, PAPEL_COORIENTADOR, type ModoRadial } from '@/lib/rede-radial';
+import { construirRedeRadial, corDoGrupo, opcaoRedeRadial, PAPEL_COORIENTADOR, type ModoRadial } from '@/lib/rede-radial';
 import { correspondeBusca, termosBusca } from '@/lib/utils';
+import { corDoEstilo } from '@/lib/aparencia-graficos';
+import { useAparencia } from '@/services/aparencia';
 import type { Documento, TipoBusca } from '@/types';
 
 const OPCOES = ['Orientação conjunta', 'Palavras-chave (coocorrência)', 'Macrotemas (coocorrência)'] as const;
@@ -21,6 +23,7 @@ const MODO_DA_OPCAO: Record<Opcao, ModoRadial> = {
 
 /** Quantos nós o desenho circular ainda consegue rotular sem virar borrão. */
 const LIMITE_NOS = 60;
+const CORES = TEMA_GRAFICO.paleta.length;
 
 interface Props {
   docs: readonly Documento[];
@@ -35,6 +38,7 @@ interface Props {
  */
 export function RedeRadial({ docs }: Props) {
   const navegarPara = useSabemosStore((s) => s.navegarPara);
+  const { claro, estilo } = useAparencia();
   const [opcao, setOpcao] = useSessionField<Opcao>('destaques.radial.modo', OPCOES[0]);
   const escolha: Opcao = OPCOES.includes(opcao) ? opcao : OPCOES[0];
   const modo = MODO_DA_OPCAO[escolha];
@@ -150,12 +154,12 @@ export function RedeRadial({ docs }: Props) {
           option={option}
           rodape={(
             <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label={`Legenda de ${rotuloGrupo}`}>
-              {rede.grupos.map((grupo, i) => (
+              {(rede.grupos.length > CORES ? [...rede.grupos.slice(0, CORES), `Demais (${rede.grupos.length - CORES})`] : rede.grupos).map((grupo, i) => (
                 <li key={grupo} className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
                     className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: TEMA_GRAFICO.paleta[i % TEMA_GRAFICO.paleta.length] }}
+                    style={{ backgroundColor: corDoEstilo(corDoGrupo(i), claro, estilo === 'cristal') }}
                   />
                   <span className="text-slate-300">{grupo}</span>
                 </li>

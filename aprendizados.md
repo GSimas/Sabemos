@@ -1665,3 +1665,21 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **`scrollIntoView` rola também a moldura da janela e esconde o cabeçalho na captura.** Para fotografar um trecho,
   mexer no `scrollTop` do conteúdo.
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-23 · Cores sempre distintas nos gráficos
+
+- **A paleta do Cristal tinha 10 dos 28 pares parecidos demais no escuro** (diferença abaixo de 15 em OKLab ×100), porque foi
+  montada a olho, com três azuis e dois cinzas. O Verde Luminoso tinha 3 a 4, e no claro seis cores ficavam abaixo de 3:1
+  sobre o papel. As quatro paletas agora saem de busca numérica e ficam em `SERIES` (`lib/aparencia-graficos.ts`).
+- **`tests/cores-graficos.test.ts` é a trava:** todo par com diferença de 15 ou mais na visão comum e 8 ou mais em protanopia e
+  deuteranopia, 3:1 sobre o painel e distância do cinza de "Demais". Trocar uma cor quase sempre derruba outro par: buscar as
+  oito juntas.
+- **O contorno claro de 1,5 px das barras escondia a cor dos segmentos pequenos.** Barra ficou sem contorno (na cor do
+  painel, ele apagaria os segmentos de 1 ou 2 px); ponto de dispersão tem contorno na cor do painel.
+- **Mais de oito séries não repetem cor sozinha:** barras e setores ganham textura, linhas ficam tracejadas (em
+  `adaptarGrafico`), e na rede radial os grupos a partir do nono dividem o cinza, num só item "Demais (n)" da legenda.
+- **Legenda em HTML não passa pelo `Grafico`:** a da rede radial e a do Radar mostravam as cores antigas, diferentes das do
+  desenho. Fora do `Grafico`, usar `corDoEstilo`.
+- **Escala contínua não usa a paleta de séries.** O mapa de cobertura tem troca própria (`ESCALA_CRISTAL`).
+- **Lição:** desviar da cor ruim em cada gráfico ("Outros usa a sétima") esconde o defeito da paleta. Corrigir na origem.
+- Dependências, tabelas e migrations novas: nenhuma.

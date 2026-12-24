@@ -11,7 +11,7 @@ test('chart theme and reduced motion preserve data, categories, functions and or
   const result = adaptarGrafico(source,true,true);
   assert.notEqual(result,source);assert.equal(result.textStyle.color,'#2A3732');assert.equal(result.tooltip.backgroundColor,'#F8F7F2');
   assert.equal(result.tooltip.formatter,formatter);assert.deepEqual(result.xAxis.data,source.xAxis.data);assert.deepEqual(result.series[0].data,source.series[0].data);
-  assert.equal(result.series[0].itemStyle.color,'#E56D45');assert.equal(result.series[0].animation,false);assert.equal(source.animation,true);assert.equal(source.textStyle.color,'#CBD2CE');
+  assert.equal(result.series[0].itemStyle.color,'#FA5612');assert.equal(result.series[0].animation,false);assert.equal(source.animation,true);assert.equal(source.textStyle.color,'#CBD2CE');
 });
 test('invalid or old appearance preferences fall back without admitting arbitrary fields', () => {
   const acessos = {espacoTexto:false,sublinharLinks:false,focoReforcado:false,cursorGrande:false,guiaLeitura:false,vlibras:false};
