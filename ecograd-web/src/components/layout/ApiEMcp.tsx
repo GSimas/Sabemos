@@ -3,10 +3,12 @@ import { Check, Copy, Plug } from 'lucide-react';
 import { CHAVE_INDICE, URL_INDICE, indiceConfigurado } from '@/lib/config-indice';
 import { TituloSecao } from './Janela';
 
-const COMANDO_CLAUDE = 'claude mcp add sabemos -- npx -y sabemos-mcp';
+const URL_MCP = 'https://sabemos.gustavosimas.com/mcp';
+const COMANDO_CLAUDE = `claude mcp add --transport http sabemos ${URL_MCP}`;
+const COMANDO_LOCAL = 'claude mcp add sabemos -- npx -y sabemos-mcp';
 const CONFIG_MCP = `{
   "mcpServers": {
-    "sabemos": { "command": "npx", "args": ["-y", "sabemos-mcp"] }
+    "sabemos": { "url": "${URL_MCP}" }
   }
 }`;
 /** A chave é a publicável (`anon`), a mesma que já vai no JavaScript do site: pode aparecer na tela. */
@@ -56,13 +58,18 @@ export function ApiEMcp() {
 
     <h4 className="pt-1 text-sm font-semibold text-slate-100">No seu assistente de IA, pelo MCP</h4>
     <p className="text-sm leading-relaxed text-slate-300">
-      O MCP é o padrão que liga assistentes de IA a fontes externas. Com ele, o Claude, o Cursor e outros programas compatíveis buscam temas, pessoas, resumos e séries por ano direto no acervo. É preciso ter o <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer" className={LINK}>Node.js</a> 18 ou mais novo no computador.
+      O MCP é o padrão que liga assistentes de IA a fontes externas. Com ele, o Claude, o Cursor e outros programas compatíveis buscam temas, pessoas, resumos e séries por ano direto no acervo. Basta o endereço abaixo: não há nada para instalar.
     </p>
+    <Trecho rotulo="No Claude, em Configurações → Conectores, adicione um conector personalizado com este endereço">{URL_MCP}</Trecho>
     <Trecho rotulo="No Claude Code, rode no terminal">{COMANDO_CLAUDE}</Trecho>
-    <Trecho rotulo="No Claude Desktop, no Cursor e em outros, cole no arquivo de configuração de MCP">{CONFIG_MCP}</Trecho>
+    <Trecho rotulo="No Cursor e em outros, cole no arquivo de configuração de MCP">{CONFIG_MCP}</Trecho>
     <p className="text-sm leading-relaxed text-slate-300">
       Se o arquivo já tiver outros servidores, acrescente só o item <code>sabemos</code> dentro de <code>mcpServers</code>. Depois, reinicie o programa e peça, por exemplo: “Use o Sabemos e mostre o que a UFSC já pesquisou sobre gestão do conhecimento”.
     </p>
+    <p className="text-sm leading-relaxed text-slate-300">
+      Se o seu programa só aceita servidor local, use o pacote do npm. É preciso ter o <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer" className={LINK}>Node.js</a> 18 ou mais novo no computador.
+    </p>
+    <Trecho rotulo="Alternativa local, no terminal">{COMANDO_LOCAL}</Trecho>
 
     <h4 className="pt-1 text-sm font-semibold text-slate-100">No seu programa, pela API</h4>
     <p className="text-sm leading-relaxed text-slate-300">

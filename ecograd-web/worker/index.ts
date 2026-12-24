@@ -2,10 +2,10 @@
  * O Sabemos no Cloudflare Workers.
  *
  * Os arquivos estáticos são servidos pelo próprio Cloudflare (wrangler.jsonc,
- * `assets`); este código só recebe /api/* e /.netlify/functions/*, os caminhos
- * das funções. As funções continuam em netlify/functions/, no formato que já era
- * o do padrão web (Request → Response), e funcionam nos dois lugares enquanto o
- * Netlify não for desligado. O que muda aqui:
+ * `assets`); este código só recebe /mcp (o servidor MCP, em mcp.ts) e /api/* e
+ * /.netlify/functions/*, os caminhos das funções. As funções continuam em
+ * netlify/functions/, no formato que já era o do padrão web (Request → Response),
+ * e funcionam nos dois lugares enquanto o Netlify não for desligado. O que muda aqui:
  *   - o IP vem de `cf-connecting-ip` (no Netlify era `context.ip`);
  *   - a cota da cortesia fica num Durable Object (no Netlify, em Blobs).
  */
@@ -18,12 +18,14 @@ import neo4jQuery from '../netlify/functions/neo4j-query';
 import pdfDownload from '../netlify/functions/pdf-download';
 import { usarLojaDaCortesia } from '../netlify/functions/lib/cota-cortesia';
 import type { CotaCortesia } from './cota';
+import { atenderMcp } from './mcp';
 
 export { CotaCortesia } from './cota';
 
 interface Env {
   ASSETS: { fetch(req: Request): Promise<Response> };
   COTA_CORTESIA: DurableObjectNamespace<CotaCortesia>;
+  LIMITE_MCP: RateLimit;
 }
 
 type Funcao = (req: Request, contexto: { ip?: string }) => Promise<Response>;
@@ -48,6 +50,15 @@ const SEGURANCA: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'none'",
 };
 
+/** Respostas de fetch() têm cabeçalhos imutáveis: copia antes de acrescentar. */
+function comSeguranca(resposta: Response): Response {
+  const saida = new Response(resposta.body, resposta);
+  for (const [nome, valor] of Object.entries(SEGURANCA)) {
+    if (!saida.headers.has(nome)) saida.headers.set(nome, valor);
+  }
+  return saida;
+}
+
 /**
  * O Worker só recebe o que não está em dist/. Arquivo que falta (um JS de uma
  * versão anterior, um .json.gz substituído) responde 404: devolver o index.html
@@ -67,6 +78,7 @@ async function foraDosArquivos(req: Request, url: URL, env: Env): Promise<Respon
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (/^\/mcp\/?$/.test(url.pathname)) return comSeguranca(await atenderMcp(req, env.LIMITE_MCP));
     const rota = ROTA.exec(url.pathname);
     if (!rota) return foraDosArquivos(req, url, env);
     const funcao = FUNCOES[rota[1]];
@@ -78,12 +90,6 @@ export default {
       setJSON: (chave, valor) => cota.gravar(chave, valor),
     });
 
-    const resposta = await funcao(req, { ip: req.headers.get('cf-connecting-ip') ?? undefined });
-    // Respostas de fetch() têm cabeçalhos imutáveis: copia antes de acrescentar.
-    const saida = new Response(resposta.body, resposta);
-    for (const [nome, valor] of Object.entries(SEGURANCA)) {
-      if (!saida.headers.has(nome)) saida.headers.set(nome, valor);
-    }
-    return saida;
+    return comSeguranca(await funcao(req, { ip: req.headers.get('cf-connecting-ip') ?? undefined }));
   },
 } satisfies ExportedHandler<Env>;

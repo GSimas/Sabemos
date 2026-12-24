@@ -6,8 +6,10 @@ há um serviço próprio no meio: o **PostgREST do Supabase** expõe diretamente
 API que a aplicação em <https://ecograd.netlify.app> usa — o cliente dela, com os contratos em
 TypeScript, é [`indice-remoto.ts`](../ecograd-web/src/lib/indice-remoto.ts).
 
-Para usar de dentro de um assistente (Claude, Cursor, qualquer cliente MCP), veja
-[`sabemos-mcp/`](../sabemos-mcp/README.md), que embrulha estes mesmos endpoints.
+Para usar de dentro de um assistente (Claude, Cursor, qualquer cliente MCP), cole a URL do servidor
+MCP: `https://sabemos.gustavosimas.com/mcp`. Ela embrulha estes mesmos endpoints, sem chave nem conta.
+O pacote `sabemos-mcp`, do npm, faz o mesmo na sua máquina; os dois caminhos estão em
+[`sabemos-mcp/`](../sabemos-mcp/README.md).
 
 ---
 
@@ -251,6 +253,9 @@ as duas:
 - **Peça o recorte, não a base.** `resumos_das_obras` com 100 ids são ~270 KB. Varrer o acervo inteiro
   por essa API é o uso errado: as bases completas estão publicadas como `.json.gz` estáticos em
   `/data/`, servidos pelo CDN da Netlify, e é de lá que se baixa tudo.
+
+O servidor MCP por URL (`/mcp`) passa pelo Worker do site e tem limites próprios: cerca de 120 chamadas
+de ferramenta por minuto por IP e 64 KB por pedido. Eles não valem para a API direta, acima.
 
 Se o volume justificar, o passo seguinte é uma função na Netlify em frente ao Supabase (o free tier
 cobre 125 mil invocações por mês), com limite por IP e a URL do banco escondida. Enquanto a API for

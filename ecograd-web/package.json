@@ -50,6 +50,7 @@
     "test:producao": "node tests/indice-producao.test.mjs",
     "openalex:coletar": "node --max-old-space-size=4096 --env-file-if-exists=.env.local scripts/openalex-coletar.mjs",
     "test:openalex": "node tests/openalex-coletar.test.mjs",
+    "test:mcp": "node tests/mcp.test.mjs",
     "cf:dev": "wrangler dev",
     "cf:deploy": "npm run build && wrangler deploy",
     "cf:tipos": "wrangler types worker/worker-configuration.d.ts"
@@ -60,6 +61,7 @@
     "@fontsource/dm-mono": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "@fontsource/opendyslexic": "^5.3.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@netlify/blobs": "^9.1.2",
     "@radix-ui/react-dialog": "^1.1.6",
     "@radix-ui/react-progress": "^1.1.2",
@@ -89,6 +91,7 @@
     "react-dom": "^18.3.1",
     "react-force-graph-2d": "^1.27.1",
     "tailwind-merge": "^3.0.1",
+    "zod": "^3.25.76",
     "zustand": "^5.0.3"
   },
   "devDependencies": {

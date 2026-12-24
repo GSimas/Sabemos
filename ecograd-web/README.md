@@ -62,6 +62,8 @@ GEMINI_API_KEY=...     # só o vetor da pergunta na busca por significado
 | `npm run netlify:dev` | Frontend + funções em <http://localhost:8888> |
 | `npm run verify:parity` | Compara os motores TS com o `backend.py` (requer o venv Python) |
 | `npm run test:all` | Regressão funcional, contratos, persistência, IA simulada e aparência |
+| `npm run test:mcp` | O `/mcp` do Worker com um cliente MCP de verdade e o índice simulado: ferramentas e limites |
+| `npm run cf:dev` | O Worker em <http://localhost:8787>, com `/mcp`, sobre o último `npm run build` |
 | `npm run report:build` | Mede os arquivos JS iniciais, chunks adiados e bases do último build |
 | `npm run lint:a11y` | Acessibilidade estática (`eslint-plugin-jsx-a11y`, conjunto *strict*) |
 | `npm run medir:bundle` | JS/CSS inicial (bruto, gzip, brotli), chunks sob demanda e workers; com `ANALYZE=1` no build, a composição por pacote |
