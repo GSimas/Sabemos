@@ -59,7 +59,11 @@ export const MAX_RESUMOS_CORTESIA = 12000;
 /** O mesmo corte de `resumos_das_obras`, no índice. */
 const MAX_RESUMO = 3000;
 /** Termos curtos e palavras de ligação casariam com tudo. */
-const VAZIAS = new Set(['para', 'como', 'quais', 'quem', 'sobre', 'entre', 'mais', 'pode', 'essa', 'esse', 'isso', 'meu', 'minha', 'qual', 'onde', 'quando', 'porque', 'ainda', 'tambem', 'todos', 'toda', 'todas', 'trabalho', 'trabalhos', 'tese', 'teses', 'dissertacao', 'dissertacoes', 'professor', 'professores', 'orientador', 'orientadores', 'pesquisa', 'pesquisas', 'pesquisar', 'faca', 'resumo', 'resumos', 'achados', 'resultados', 'area', 'tema', 'temas']);
+const VAZIAS = new Set(['para', 'como', 'quais', 'quem', 'sobre', 'entre', 'mais', 'pode', 'essa', 'esse', 'isso', 'meu', 'minha', 'qual', 'onde', 'quando', 'porque', 'ainda', 'tambem', 'todos', 'toda', 'todas', 'trabalho', 'trabalhos', 'tese', 'teses', 'dissertacao', 'dissertacoes', 'professor', 'professores', 'orientador', 'orientadores', 'pesquisa', 'pesquisas', 'pesquisar', 'faca', 'resumo', 'resumos', 'achados', 'resultados', 'area', 'tema', 'temas',
+  // Palavras de quem continua a conversa: sozinhas, não dizem sobre o que é a pergunta.
+  'dele', 'dela', 'deles', 'delas', 'neles', 'nelas', 'eles', 'elas', 'esses', 'essas', 'este', 'esta', 'estes', 'estas', 'desse', 'dessa', 'desses', 'dessas', 'deste', 'desta', 'destes', 'destas', 'nesse', 'nessa', 'nesses', 'nessas', 'disso', 'aquele', 'aquela', 'aqueles', 'aquelas', 'cada', 'outro', 'outra', 'outros', 'outras', 'mesmo', 'mesma', 'dois', 'duas', 'tres', 'primeiro', 'primeira', 'primeiros', 'segundo', 'segunda', 'terceiro', 'terceira', 'ultimo', 'ultima',
+  'metodo', 'metodos', 'metodologia', 'metodologias', 'conclusao', 'conclusoes', 'objetivo', 'objetivos', 'resultado', 'fontes', 'limites', 'limitacoes', 'contribuicao', 'contribuicoes', 'citado', 'citados', 'citadas', 'acima', 'anterior', 'anteriores', 'autor', 'autora', 'autores', 'orienta', 'orientou', 'usado', 'usados', 'usada', 'usadas', 'usam', 'usou', 'usaram', 'foram', 'dizem', 'chegaram',
+  'agora', 'quero', 'queria', 'gostaria', 'preciso', 'encontre', 'busque', 'existe', 'existem', 'fala', 'falam', 'trata', 'tratam', 'melhor', 'explique', 'explica', 'detalhe', 'detalhes', 'detalhar', 'compare', 'comparar', 'resuma', 'resumir', 'fale', 'liste', 'mostre', 'monte', 'diferenca', 'diferencas', 'comum', 'tabela']);
 
 /** Sem a pontuação: "juvenal?" não casaria com nada, e a última palavra costuma ser o assunto. */
 const termosDaPergunta = (pergunta: string) => termosBusca(pergunta.replace(/[^\p{L}\p{N}-]+/gu, ' ')).filter((t) => t.length >= 4 && !VAZIAS.has(t));
@@ -77,25 +81,68 @@ function amostraEspacada<T>(itens: readonly T[], quantidade: number): T[] {
   return Array.from({ length: quantidade }, (_, i) => itens[Math.floor(i * salto)]);
 }
 
+/** Uma mensagem da conversa, como vai ao provedor. */
+export interface MensagemDaConversa { role: string; content: string }
+
+/** "E os métodos deles?" não tem assunto próprio: vale o da última pergunta que tinha. */
+const assuntoDe = (pergunta: string, conversa: readonly MensagemDaConversa[]) => (termosDaPergunta(pergunta).length
+  ? pergunta
+  : [...conversa].reverse().find((m) => m.role === 'user' && termosDaPergunta(m.content).length)?.content ?? pergunta);
+
+/** "Deles", "esses", "citados": a pergunta aponta para o que já foi dito. Sem "deste": "deste recorte" não aponta. */
+const RETOMADA = /\b([dn]?el[ea]s|del[ea]|[dn]?ess[ea]s|citad[oa]s?|acima|anterior(es)?)\b/;
+
+/** Quantas respostas atrás ainda valem como assunto da conversa. */
+const RESPOSTAS_LEMBRADAS = 3;
+/** Título mais curto que isto apareceria no texto por acaso. */
+const TITULO_RECONHECIVEL = 20;
+
+/** Os trabalhos da resposta mais recente que citou algum, pelo link ou pelo título, na ordem em que aparecem nela. */
+export function citadosNaConversa(catalogo: readonly ItemCatalogo[], conversa: readonly MensagemDaConversa[]): ItemCatalogo[] {
+  const respostas = conversa.filter((m) => m.role === 'assistant').slice(-RESPOSTAS_LEMBRADAS).reverse();
+  if (!respostas.length) return [];
+  const titulos = catalogo.map((i) => chaveBusca(i.titulo));
+  for (const { content } of respostas) {
+    const texto = chaveBusca(content);
+    // Endereço inteiro, e não trecho: `.../2345` está contido em `.../23456`.
+    const links = new Map([...content.matchAll(/https?:\/\/[^\s)\]<>"|]+/g)].reverse().map((m) => [m[0].replace(/[.,;:]+$/, ''), m.index]));
+    const achados = catalogo.flatMap((item, i) => {
+      const onde = (item.url && links.get(item.url)) ?? (titulos[i].length >= TITULO_RECONHECIVEL ? texto.indexOf(titulos[i]) : -1);
+      return typeof onde === 'number' && onde >= 0 ? [{ item, onde }] : [];
+    });
+    if (achados.length) return achados.sort((a, b) => a.onde - b.onde).map((a) => a.item);
+  }
+  return [];
+}
+
 export interface SelecaoCatalogo { itens: ItemCatalogo[]; relevantes: number; total: number }
 
 /**
  * Trabalhos enviados nesta pergunta: primeiro os que casam com ela, do que casa
  * mais para o que casa menos; o que sobrar de cota vira amostra espaçada do
  * restante, para o modelo ainda enxergar o conjunto.
+ *
+ * Os trabalhos já citados na conversa entram junto: na frente, quando a pergunta
+ * não traz assunto próprio ou aponta para eles; senão, depois dos que casam com
+ * ela inteira, para a mudança de assunto não gastar resumo com o assunto velho.
  */
-export function selecionarCatalogo(catalogo: readonly ItemCatalogo[], pergunta: string, limite = MAX_CATALOGO): SelecaoCatalogo {
-  const termos = termosDaPergunta(pergunta);
+export function selecionarCatalogo(catalogo: readonly ItemCatalogo[], pergunta: string, limite = MAX_CATALOGO, conversa: readonly MensagemDaConversa[] = []): SelecaoCatalogo {
+  const termos = termosDaPergunta(assuntoDe(pergunta, conversa));
+  const citados = citadosNaConversa(catalogo, conversa);
   const total = catalogo.length;
-  if (!termos.length) return { itens: amostraEspacada(catalogo, limite), relevantes: 0, total };
+  if (!termos.length && !citados.length) return { itens: amostraEspacada(catalogo, limite), relevantes: 0, total };
   const pontuados = catalogo.map((item, ordem) => ({
     item, ordem,
     ponto: pontuar([item.titulo, item.orientador, item.macrotema, item.conceitos.join(' '), item.autores.join(' ')].join(' · '), termos),
   }));
-  const relevantes = pontuados.filter((p) => p.ponto > 0).sort((a, b) => b.ponto - a.ponto || a.ordem - b.ordem);
-  const escolhidos = relevantes.slice(0, limite).map((p) => p.item);
-  const restantes = pontuados.filter((p) => p.ponto === 0).map((p) => p.item);
-  return { itens: [...escolhidos, ...amostraEspacada(restantes, limite - escolhidos.length)], relevantes: relevantes.length, total };
+  const casam = pontuados.filter((p) => p.ponto > 0).sort((a, b) => b.ponto - a.ponto || a.ordem - b.ordem);
+  const retoma = !termosDaPergunta(pergunta).length || RETOMADA.test(chaveBusca(pergunta));
+  const inteiros = retoma ? 0 : casam.filter((p) => p.ponto === termos.length).length;
+  // O Set tira o repetido e guarda a primeira posição.
+  const relevantes = new Set([...casam.slice(0, inteiros).map((p) => p.item), ...citados, ...casam.slice(inteiros).map((p) => p.item)]);
+  const escolhidos = [...relevantes].slice(0, limite);
+  const restantes = catalogo.filter((item) => !relevantes.has(item));
+  return { itens: [...escolhidos, ...amostraEspacada(restantes, limite - escolhidos.length)], relevantes: relevantes.size, total };
 }
 
 /** Orientadores enviados: os que a pergunta cita ou cujo tema casa, depois os de maior volume. */
@@ -129,7 +176,7 @@ export function selecionarResumos(itens: readonly ItemCatalogo[], teto = MAX_RES
   return saida;
 }
 
-function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, ocupado: number): string {
+function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, ocupado: number, conversa: readonly MensagemDaConversa[]): string {
   let ctx = `=== DOSSIÊ INSTITUCIONAL: ${d.nomePrograma.toUpperCase()} ===\n`;
   ctx += `Registros na seleção local: ${d.totalDocumentos}\n`;
   ctx += `Perfis agregados de orientadores fornecidos: ${d.docentes.length} (zero significa ausência desses perfis no contexto, não ausência de orientadores ou vínculo ativo)\n\n`;
@@ -148,9 +195,10 @@ function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, o
     ctx += cercarDadosDoAcervo(`Por macrotema: ${pares(d.contagens.porMacrotema)}\nPalavras-chave mais frequentes: ${pares(d.contagens.porPalavra)}`) + '\n\n';
   }
 
-  const termos = termosDaPergunta(pergunta);
-  const docentes = selecionarDocentes(d.docentes, pergunta, cortesia ? MAX_DOCENTES_CORTESIA : MAX_DOCENTES);
-  ctx += `--- PERFIL DE ORIENTAÇÃO (${docentes.length} de ${d.docentes.length} orientadores, escolhidos pela pergunta atual) ---\n`;
+  const assunto = assuntoDe(pergunta, conversa);
+  const termos = termosDaPergunta(assunto);
+  const docentes = selecionarDocentes(d.docentes, assunto, cortesia ? MAX_DOCENTES_CORTESIA : MAX_DOCENTES);
+  ctx += `--- PERFIL DE ORIENTAÇÃO (${docentes.length} de ${d.docentes.length} orientadores, escolhidos pelo assunto da pergunta) ---\n`;
   for (const doc of docentes) {
     // Os temas que casam primeiro: é por eles que o orientador foi escolhido.
     const temas = cortesia ? [...doc.temas].sort((a, b) => pontuar(b, termos) - pontuar(a, termos)).slice(0, MAX_TEMAS_CORTESIA) : doc.temas;
@@ -158,10 +206,10 @@ function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, o
     ctx += `- ${doc.nome} | ${doc.total} orientações | temas: ${temas.join(', ')}${fora ? ` e mais ${fora}` : ''}\n`;
   }
 
-  const { itens, relevantes, total } = selecionarCatalogo(d.catalogo, pergunta, cortesia ? MAX_CATALOGO_CORTESIA : MAX_CATALOGO);
+  const { itens, relevantes, total } = selecionarCatalogo(d.catalogo, pergunta, cortesia ? MAX_CATALOGO_CORTESIA : MAX_CATALOGO, conversa);
   ctx += `\n--- TRABALHOS (${itens.length} de ${total} registros do recorte carregado) ---\n`;
   ctx += relevantes > 0
-    ? `Os ${Math.min(relevantes, itens.length)} primeiros casam com a pergunta atual (de ${relevantes} que casam no recorte); os demais são amostra espaçada do restante. Não conclua que um trabalho ausente não existe: a lista é seleção, não a base inteira.\n`
+    ? `Os ${Math.min(relevantes, itens.length)} primeiros casam com o assunto da pergunta ou foram citados nas últimas respostas (de ${relevantes} assim no recorte); os demais são amostra espaçada do restante. Não conclua que um trabalho ausente não existe: a lista é seleção, não a base inteira.\n`
     : 'A pergunta não trouxe termos para selecionar; esta é uma amostra espaçada do recorte. Não conclua que um trabalho ausente não existe.\n';
   const linhas = itens.map((item) => {
     const pks = item.conceitos.slice(0, 4).join(', ');
@@ -185,8 +233,8 @@ function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, o
   return ctx;
 }
 
-/** `conversa`: caracteres das mensagens que vão junto, para o pedido da cortesia caber no teto. */
-export function promptConsultor(d: DossieConsultor, pergunta = '', turnosHerdados = 0, cortesia = false, conversa = 0): string {
+/** `conversa`: as mensagens que vão junto. Dizem de que trabalhos se fala, e quanto espaço sobra na cortesia. */
+export function promptConsultor(d: DossieConsultor, pergunta = '', turnosHerdados = 0, cortesia = false, conversa: readonly MensagemDaConversa[] = []): string {
   const regras = `
 ${PERSONA_UFSCAO}
 
@@ -220,5 +268,5 @@ As primeiras ${turnosHerdados} trocas desta conversa vieram da tela inicial e fo
 ` : ''}
 DOSSIÊ DE CONHECIMENTO (BASE DE DADOS):
 `;
-  return `${regras}${montarDossie(d, pergunta, cortesia, regras.length + conversa)}\n`;
+  return `${regras}${montarDossie(d, pergunta, cortesia, regras.length + conversa.reduce((n, m) => n + m.content.length, 0), conversa)}\n`;
 }

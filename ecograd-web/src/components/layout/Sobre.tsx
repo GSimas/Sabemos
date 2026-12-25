@@ -35,7 +35,7 @@ export function ConteudoSobre() {
       <section className="space-y-3 border-t border-eco-border pt-5">
         <TituloSecao icone={Database}>De onde vêm os dados</TituloSecao>
         <p className="text-sm leading-relaxed text-slate-300">
-          Tudo o que o Sabemos mostra vem do <a href="http://repositorio.ufsc.br/" target="_blank" rel="noopener noreferrer" className="text-eco-accent underline">Repositório Institucional da UFSC</a>, o acervo público onde teses, dissertações e TCCs da universidade são depositados. O Sabemos não produz dado novo: ele reorganiza o que já está lá, e cada trabalho mantém o link para a página original, que é sempre a fonte a conferir.
+          Tudo o que o Sabemos mostra vem do <a href="http://repositorio.ufsc.br/" target="_blank" rel="noopener noreferrer" className="text-eco-accent underline">Repositório Institucional da UFSC</a>, o acervo público onde teses, dissertações e TCCs da universidade são depositados. A iniciação científica e os trabalhos de evento também estão aqui, em coleções próprias que não entram nos números do acervo. O Sabemos não produz dado novo: ele reorganiza o que já está lá, e cada trabalho mantém o link para a página original, que é sempre a fonte a conferir.
         </p>
       </section>
       <section className="space-y-3 border-t border-eco-border pt-5">

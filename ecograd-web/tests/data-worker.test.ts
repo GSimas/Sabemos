@@ -96,6 +96,30 @@ test('ingestion worker applies an entire verified selection and rejects a change
       assert.deepEqual(baixadas, [manifest.collections.ppg[0].path]);
       assert.deepEqual((messages.at(-1)!.docs as Array<{ titulo: string }>).map(d => d.titulo), ['Título', 'De outra coleção']);
     }
+    // Catálogo extra (ADR 008): o índice não o tem. Sozinho, nem pergunta ao banco; junto de uma coleção comum,
+    // vem da CDN, e o banco só completa as coleções escolhidas.
+    {
+      const rawX = Buffer.from(JSON.stringify({ schema: 1, indices: [0], registros: [{ programa_origem: 'Evento: X', titulo: 'No evento', ano: '2020', autores: ['Autora'] }] }));
+      const gzX = gzipSync(rawX), shaX = createHash('sha256').update(rawX).digest('hex');
+      const extra = { nome: 'Evento: X', path: `/data/colecao-${shaX}.json.gz`, sha256: shaX, total: 1, bytes: gzX.length };
+      const comExtra = { ...manifest, files, collections: { ...manifest.collections, extra: [extra] } };
+      const deOutra = { c: 'ppg', p: 9, r: { programa_origem: 'C', titulo: 'Não pedida', ano: '2020', autores: ['Autora'] } };
+      for (const programas of [[], ['B']]) {
+        let banco = 0;
+        globalThis.fetch = async url => {
+          const u = String(url);
+          if (u.endsWith('/manifest.json')) return new Response(JSON.stringify(comExtra));
+          if (u.includes('/rpc/registros_do_recorte')) { banco++; return Response.json({ sha256_pos: 'pos', sha256_tcc: 'tcc', sha256_lotes: null, total: 2, teto: 5000, registros: [doBanco, deOutra] }); }
+          assert.equal(u, extra.path);
+          return new Response(new Uint8Array(gzX));
+        };
+        messages.length = 0;
+        await receive({ data: { programas, cursosTcc: ['Evento: X'], recorte: [{ tipo: 'Autor', nome: 'Autora' }], indice } as never });
+        assert.equal(messages.at(-1)?.type, 'pronto', messages.at(-1)?.message);
+        assert.equal(banco, programas.length);
+        assert.deepEqual((messages.at(-1)!.docs as Array<{ titulo: string }>).map(d => d.titulo), programas.length ? ['No evento', 'De outra coleção'] : ['No evento']);
+      }
+    }
   } finally {
     globalThis.fetch = originalFetch;
     if (originalSelf) Object.defineProperty(globalThis, 'self', originalSelf); else Reflect.deleteProperty(globalThis, 'self');

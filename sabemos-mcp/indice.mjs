@@ -62,6 +62,16 @@ const grupos = (g) => (Array.isArray(g) ? g.map((alternativas) => alternativas.m
 export const panoramaTematico = (tema, { colecao = null, ano_min = null, ano_max = null, amostra = 20 } = {}) =>
   rpc('panorama_tematico', { grupos: grupos(tema), amostra, colecao_filtro: colecao, ano_min, ano_max, vetor: null });
 
+/**
+ * O mesmo tema na iniciação científica e nos trabalhos de evento, um conjunto à parte:
+ * os totais daqui não entram em nenhuma outra função nem se somam aos delas.
+ */
+export const panoramaExtras = (tema, { colecao = null, ano_min = null, ano_max = null, amostra = 10 } = {}) =>
+  rpc('panorama_extras', { grupos: grupos(tema), amostra, colecao_filtro: colecao, ano_min, ano_max }).catch((e) => {
+    // PGRST202: índice anterior a `extras.sql`. Sem esta frase, o erro pareceria "não há nenhum".
+    throw e.code === 'PGRST202' ? new Error('Este índice ainda não tem a iniciação científica nem os eventos. Não conclua que eles não existem.') : e;
+  });
+
 /** Todas as obras do tema — só os ids, que é a parte cara de montar. */
 export async function obrasDoTema(tema, { colecao = null, ano_min = null, ano_max = null, teto = 400 } = {}) {
   try {

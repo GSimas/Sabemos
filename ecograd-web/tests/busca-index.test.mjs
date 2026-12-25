@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buscaShards, indiceBusca, partesBusca } from '../scripts/busca-index.mjs';
+import { gunzipSync } from 'node:zlib';
+import { buscaExtraShard, buscaShards, indiceBusca, partesBusca } from '../scripts/busca-index.mjs';
 
 test('catálogo de busca separa tipos e catálogos, preserva nomes e ordena coleções por registros', () => {
   const bases = {
@@ -43,4 +44,15 @@ test('as duas partes do catálogo, juntas, são o catálogo inteiro: nomes prime
   // Mesmos itens, só reagrupados: cada parte mantém a ordem do catálogo inteiro.
   assert.deepEqual([...nomes.itens, ...titulos.itens].sort(), [...inteiro.itens].sort());
   assert.deepEqual(nomes.itens, inteiro.itens.filter((i) => i[1] !== 0));
+});
+
+test('iniciação científica e eventos ficam num arquivo próprio e não tocam o catálogo principal', () => {
+  const bases = { ppg: [{ programa_origem: 'Mestrado A', titulo: 'T1', autores: ['Ana'] }], tcc: [] };
+  const extra = buscaExtraShard([{ programa_origem: 'Evento: X', titulo: 'E1', autores: ['Ana'] }]);
+  const { itens, colecoes } = JSON.parse(gunzipSync(extra.compressed));
+  assert.match(extra.descriptor.path, /^\/data\/busca-extra-[a-f0-9]{64}\.json\.gz$/);
+  assert.deepEqual(colecoes, [['Evento: X', 'extra']]);
+  assert.equal(itens.find((i) => i[0] === 'Ana')[2], 1);
+  // O espelho no Supabase segue a numeração do principal: com ou sem o extra na mão, ele é o mesmo.
+  assert.ok(buscaShards(bases).nomes.compressed.equals(buscaShards({ ...bases, extra: [{ programa_origem: 'Evento: X', autores: ['Ana'] }] }).nomes.compressed));
 });

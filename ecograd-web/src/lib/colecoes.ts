@@ -1,7 +1,8 @@
 import vinculos from '../data/vinculos-capes.json';
 import type { CatalogoCapes } from '../types';
+import type { Catalogo } from './collection-loader';
 export interface ColecaoCobertura {
-  nome: string; tipo: 'ppg' | 'tcc'; setSpecs: string[]; total: number;
+  nome: string; tipo: Catalogo; setSpecs: string[]; total: number;
   niveis: Record<string, number>; inicio: number | null; fim: number | null; semAno: number;
   comResumo: number; comPalavras: number; comOrientador: number; comFonte: number; fontesDistintas: number; downloadBytes: number;
 }
@@ -52,7 +53,7 @@ export function validarCobertura(value: unknown, version: string): CatalogoCober
   const count = (n: unknown) => Number.isSafeInteger(n) && Number(n) >= 0;
   if (!c || c.schema !== 5 || c.version !== version || !/^[a-f0-9]{64}$/.test(version) || !c.bytes || !count(c.bytes.ppg) || !count(c.bytes.tcc) || !Array.isArray(c.colecoes) ||
     !panoramaValido(c.panorama, count) ||
-    !c.colecoes.every((e) => e && typeof e.nome === 'string' && ['ppg', 'tcc'].includes(e.tipo) && Array.isArray(e.setSpecs) && e.setSpecs.every((s) => typeof s === 'string' && /^col_\d+_\d+$/.test(s)) &&
+    !c.colecoes.every((e) => e && typeof e.nome === 'string' && ['ppg', 'tcc', 'extra'].includes(e.tipo) && Array.isArray(e.setSpecs) && e.setSpecs.every((s) => typeof s === 'string' && /^col_\d+_\d+$/.test(s)) &&
       count(e.total) && count(e.downloadBytes) && [e.semAno, e.comResumo, e.comPalavras, e.comOrientador, e.comFonte, e.fontesDistintas].every((n) => count(n) && n <= e.total) &&
       (e.inicio === null || Number.isSafeInteger(e.inicio)) && (e.fim === null || Number.isSafeInteger(e.fim)) &&
       e.niveis && Object.values(e.niveis).every(count) && Object.values(e.niveis).reduce((a, b) => a + b, 0) === e.total)) throw new Error('A prévia está indisponível ou pertence a outra versão da base.');

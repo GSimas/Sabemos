@@ -170,6 +170,22 @@ export async function panoramaTematico(grupos: string[][], filtros: { colecao?: 
   }
 }
 
+/**
+ * O mesmo tema na iniciação científica e nos trabalhos de evento (ADR 008), contados à parte. `null` quando o índice
+ * é anterior a `indice/extras.sql`: aí a resposta não fala deles, em vez de dizer que não há nenhum.
+ */
+export async function panoramaExtras(grupos: string[][], filtros: { colecao?: string; ano_min?: number; ano_max?: number } = {}, amostra = 6) {
+  const r = await fetch(`${URL_INDICE}/rest/v1/rpc/panorama_extras`, {
+    method: 'POST',
+    headers: { apikey: CHAVE_INDICE, authorization: `Bearer ${CHAVE_INDICE}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ grupos, amostra, colecao_filtro: filtros.colecao ?? null, ano_min: filtros.ano_min ?? null, ano_max: filtros.ano_max ?? null }),
+    signal: AbortSignal.timeout(TEMPO_LIMITE),
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`índice respondeu ${r.status}`);
+  return r.json() as Promise<import('./ufscao-acervo').PanoramaExtras>;
+}
+
 export const registrosDoTituloNoIndice = (titulo: string) =>
   rpc<Array<{ documento_id: string; titulo: string; colecao: string; ano: number; url: string }>>(
     'registros_do_titulo', { titulo_busca: titulo });

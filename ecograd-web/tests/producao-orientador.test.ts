@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buscarProducaoDoOrientador, MAXIMO_TESES, producaoDoOrientadorValida, urlsDasTeses } from '../src/lib/producao-orientador';
+import { buscarProducaoDoOrientador, MAXIMO_TESES, obrasAdicionais, producaoDoOrientadorValida, urlsDasTeses } from '../src/lib/producao-orientador';
+import type { ObraDaTese } from '../src/lib/producao-tese';
 import { shaDosLotes } from '../src/lib/idade-indice';
 
 const config = { url: 'https://indice.exemplo', chave: 'anon' };
 const files = { 'base_consolidada_ufsc.json.gz': 'pos', 'base_tcc_ufsc.json.gz': 'tcc' };
-const obra = {
+const obra: ObraDaTese = {
   id: 'ce0a6e1713e89cbb', tipo: 'artigo', titulo: 'CUSTEIO UEP', doi: null, veiculo: null, ano: 2023, glosada: false,
   declaracoes: 1, declarada_por: [{ codigo: '41001010054P2', nome: 'CONTABILIDADE', ano: 2023 }],
   autores: [{ nome: 'CLAUDIO MELO', tipo: 'DOCENTE' }],
@@ -36,4 +37,10 @@ test('pessoa sem nome, sem teses ou com obra estranha não passa; nenhuma pessoa
   assert.equal(producaoDoOrientadorValida({ pessoas: [{ ...pessoa, teses: 0 }] }), null);
   assert.equal(producaoDoOrientadorValida({ pessoas: [{ ...pessoa, obras: [{ ...obra, tipo: 'patente' }] }] }), null);
   assert.equal(producaoDoOrientadorValida({}), null);
+});
+
+test('a obra de dois homônimos entra uma vez na lista, com os dois nomes', () => {
+  const outra = { ...obra, id: 'x' };
+  const r = obrasAdicionais([{ ...pessoa, obras: [obra] }, { teses: 1, nome: 'C. MELO', obras: [obra, outra] }]);
+  assert.deepEqual(r.map((o) => [o.id, o.pessoas]), [[obra.id, ['CLAUDIO MELO', 'C. MELO']], ['x', ['C. MELO']]]);
 });

@@ -2,6 +2,8 @@
 import unittest
 
 import coletar_ufsc as c
+import coletar_extras as extras
+import completar_ufsc as completar
 
 
 def url(h):
@@ -34,6 +36,8 @@ class RegrasDeColeta(unittest.TestCase):
         self.assertEqual([(t, r['programa_origem']) for t, r in itens], [('ppg', 'Programa de Pós-Graduação em Arquitetura e Urbanismo')])
         sem_programa = dict(meta, description=['Dissertação (mestrado) - Universidade Federal de Santa Catarina, Centro Tecnológico.'])
         self.assertEqual(c.registros_do_item(sem_programa, ['col_1_99'], nomes, catalogo, '1/6'), [])
+        de_fora = dict(meta, description=[nota.replace('Federal de Santa Catarina', 'Federal do Rio Grande do Sul')])
+        self.assertEqual(c.registros_do_item(de_fora, ['col_1_99'], nomes, catalogo, '1/7'), [])
         self.assertEqual(catalogo.novas, [])
 
     def test_resumo_em_portugues_vence_o_abstract_mais_longo(self):
@@ -251,6 +255,77 @@ class HandleQueSumiu(unittest.TestCase):
         saida = c.aplicar_coletas(bases, [lote])
         self.assertEqual(saida['ppg'], [{'url': url(2)}])
         self.assertEqual(saida['tcc'], [])
+
+    def test_colecao_de_atos_so_aceita_o_que_se_declara_tcc(self):
+        catalogo = c.Catalogo({}, [{'curso': 'TCC Portarias 2020', 'setSpec': 'col_1_20', 'handle': '1/20'}])
+        niveis = lambda tipos: [r['nivel_academico'] for _, r in c.registros_do_item({'title': ['X'], 'type': tipos}, ['col_1_20'], {}, catalogo, '1/1')]
+        self.assertEqual(niveis([]), [])
+        self.assertEqual(niveis(['TCCgrad']), [c.TCC_GRADUACAO])
+
+
+class CompletarCobertura(unittest.TestCase):
+    def test_so_entra_trabalho_de_colecao_conhecida(self):
+        catalogo = c.Catalogo({'Ecologia': 'col_1_10'}, [{'curso': 'TCC Biologia', 'setSpec': 'col_1_20', 'handle': '1/20'}])
+        specs = {'col_1_10': 'Ecologia', 'col_1_20': 'Biologia'}
+        itens = {'1/1': ({'title': ['Uma tese'], 'type': ['Tese (Doutorado)']}, ['col_1_10']),
+                 '1/2': ({'title': ['Residência'], 'type': ['TCCresid']}, ['col_1_20']),
+                 '1/3': ({'title': ['Um vídeo'], 'type': ['video']}, ['col_1_10']),
+                 '1/4': ({'title': [''], 'type': ['Tese (Doutorado)']}, ['col_1_10'])}
+        lote, repetidos, recusados = completar.lote_do_que_falta(itens, specs, catalogo, [])
+        self.assertEqual([r['titulo'] for r in lote['ppg']], ['Uma tese'])
+        self.assertEqual([r['titulo'] for r in lote['tcc']], ['Residência'])
+        self.assertEqual((repetidos, sum(recusados.values()), catalogo.novas), ([], 2, []))
+
+    def test_deposito_em_dobro_nao_entra_mas_titulo_generico_entra(self):
+        reg = lambda h, titulo, autor, resumo='': {'url': url(h), 'titulo': titulo, 'autores': [autor], 'resumo': resumo, 'programa_origem': 'X'}
+        base = [reg(1, 'Integração entre terminais', 'Avalone Neto, Olavo'), reg(2, 'Relatório de estágio', 'Jochem, Luiza')]
+        novos, repetidos = completar.separar_repetidos([
+            reg(3, 'INTEGRAÇÃO entre terminais', 'Neto, Olavo Avalone'), reg(4, 'Relatório de estágio', 'Tavares, Yanae Tonet'),
+            reg(5, 'Outro', 'Lima, Ana'), reg(6, 'Outro', 'Lima, Ana', 'com resumo'),
+            {**reg(6, 'Outro', 'Lima, Ana', 'com resumo'), 'programa_origem': 'Y'}], base)
+        self.assertEqual(sorted(r['url'][-1] for r in novos), ['4', '6', '6'])  # o mesmo item em duas coleções fica
+        self.assertEqual(sorted(r['url'][-1] for r in repetidos), ['3', '5'])
+
+
+class TestExtras(unittest.TestCase):
+    """Iniciação científica e eventos (coletar_extras.py), num catálogo à parte."""
+
+    @staticmethod
+    def item(h, **campos):
+        return {'handle': f'123456789/{h}', 'bitstreams': [],
+                'metadata': [{'key': 'dc.' + k.replace('__', '.').replace('_', '-'), 'value': v} for k, vs in campos.items() for v in vs]}
+
+    def test_nomes_de_colecao_tem_prefixo_e_juntam_as_edicoes(self):
+        for bruto in ('Departamento de Química (Apresentações)', 'Departamento de Química', 'Departamento de Química (Externos à UFSC)'):
+            self.assertEqual(extras.nome_iniciacao(bruto), 'Iniciação Científica: Química')
+        self.assertEqual(extras.nome_iniciacao('Blumenau - Coordenadoria Especial de Engenharia de Materiais (EMT)'),
+                         extras.nome_iniciacao('Blumenau - Coordenadoria Especial de Engenharia de Materiais'))
+        # O site distingue o catálogo pelo nome: sem prefixo, um evento poderia coincidir com um curso de TCC.
+        self.assertTrue(all(n.startswith('Evento: ') for n in extras.FONTES['eventos'].values()))
+
+    def test_registro_separa_autor_de_orientador_e_o_ano_e_o_da_edicao(self):
+        r = extras.registro_extra(self.item(1, title=['Dietas  para tilápia'], contributor__author=['Silva, Ana'], contributor__advisor=['Lima, Rui', 'Reis, Eva'],
+                                            contributor__advisor_co=['Dias, Leo'], subject=['peixe; ração', 'Peixe'], date__issued=['08-09'], type=['video']),
+                                  extras.INICIACAO, 'Iniciação Científica: Aquicultura', ['Departamento de Aquicultura', 'Edição 2021'])
+        self.assertEqual((r['titulo'], r['autores'], r['orientador'], r['co_orientadores'], r['ano']),
+                         ('Dietas para tilápia', ['Silva, Ana'], 'Lima, Rui', ['Reis, Eva', 'Dias, Leo'], '2021'))
+        self.assertEqual((r['palavras_chave'], r['nivel_academico']), (['peixe', 'racao'], 'Iniciação Científica'))
+
+    def test_palavras_num_campo_so_sao_separadas(self):
+        for bruto in (['Gestão; Ensino'], ['Gestão, ensino.'], ['Gestão. Ensino'], ['Gestão', 'Ensino']):
+            self.assertEqual(extras.separar_palavras(bruto), ['ensino', 'gestao'])
+        self.assertEqual(extras.separar_palavras(['Estado, política e direito', 'Ensino']), ['ensino', 'estado, politica e direito'])
+
+    def test_volume_dos_anais_e_item_sem_autor_ficam_de_fora(self):
+        novo = lambda **k: extras.registro_extra(self.item(1, **k), extras.EVENTO, 'Evento: X', ['X 2020'])
+        self.assertIsNone(novo(title=['Um trabalho']))
+        self.assertIsNone(novo(title=['Anais do X'], contributor__author=['Silva, Ana']))
+        self.assertIsNone(novo(title=['Livro de atas'], contributor__author=['Silva, Ana'], type=['book']))
+        self.assertIsNotNone(novo(title=['Um trabalho'], contributor__author=['Silva, Ana']))
+
+    def test_deposito_em_dobro_conta_uma_vez_por_edicao(self):
+        r = lambda h, ano, resumo='': {'url': url(h), 'titulo': 'Um Estudo', 'autores': ['Silva, Ana'], 'ano': ano, 'resumo': resumo, 'programa_origem': 'X'}
+        self.assertEqual([x['url'][-1] for x in extras.sem_repetidos([r(1, '2020'), r(2, '2020', 'maior'), r(3, '2021')])], ['2', '3'])
 
 
 if __name__ == '__main__':

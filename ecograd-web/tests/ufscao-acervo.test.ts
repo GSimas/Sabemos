@@ -87,6 +87,23 @@ test('o planejamento leva dicionario, exemplos e so os ultimos turnos da convers
   assert.match(mensagem, /p2[\s\S]*p4[\s\S]*PERGUNTA: e depois de 2020\?/);
 });
 
+test('iniciacao cientifica e eventos entram num bloco a parte, com citacoes que continuam a numeracao', () => {
+  const extras = { trabalhos: 9, trabalhos_sem_resumo: 1, por_tipo: [['Iniciação Científica', 9]] as Array<[string, number]>, amostra: [{ ...panorama.amostra![0], documento_id: 'extra:7', titulo: 'Jovens empreendedoras', nivel: 'Iniciação Científica' }] };
+  const tema = { tipo: 'tema' as const, grupos: [['x']] };
+  const { mensagem, sistema } = promptResposta('tema?', tema, null, null, panorama, null, [], false, extras);
+  assert.match(mensagem, /Obras encontradas: 51 \(57 registros\)/, 'o total das teses nao muda');
+  assert.match(mensagem, /À PARTE[\s\S]*NUNCA os some[\s\S]*Trabalhos encontrados: 9;[\s\S]*\[3\] Jovens empreendedoras/);
+  assert.match(sistema, /nunca os some a teses/);
+  assert.deepEqual(fontesDaAmostra(panorama, extras).map((f) => [f.numero, f.documentoId]), [[1, 'a'], [2, 'b'], [3, 'extra:7']]);
+  const responder = (x: Parameters<typeof promptResposta>[8]) => promptResposta('tema?', tema, null, null, panorama, null, [], false, x).mensagem;
+  assert.match(responder({ trabalhos: 0, amostra: null, falhou: true }), /não respondeu[\s\S]*não diga que não existem/);
+  assert.doesNotMatch(responder(null), /INICIAÇÃO CIENTÍFICA/, 'indice antigo: nada a dizer sobre eles');
+
+  // Sem as views no dicionario, mandar o modelo a elas daria erro de SQL.
+  assert.doesNotMatch(promptPlanejamento('### obras — x', 'p').sistema, /iniciacao_cientifica_e_eventos/);
+  assert.match(promptPlanejamento('### iniciacao_cientifica_e_eventos — x', 'p').sistema, /Nunca some os dois conjuntos/);
+});
+
 const doIndice = (n: number, resumo = 'x'.repeat(50)) => ({
   documento_id: `d${n}`, titulo: `Obra ${n}`, ano: 2000 + n, colecao: 'TCC Administração',
   nivel: null, url: null, autores: null, orientador: null, resumo,

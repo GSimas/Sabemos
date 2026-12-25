@@ -12,6 +12,9 @@ A coleta é por versão, não por data. Um recurso só é baixado de novo quando
 modificação no CKAN muda; o que some do portal sai de `capes/` (o histórico fica no Git). O
 `datastore_search` do CKAN não serve: ele tem só parte das linhas (aprendizados.md, 2026-12-15).
 
+Os conjuntos são fixos (`CONJUNTOS`), porque o nome do pacote muda a cada ciclo. A coleta completa procura no
+portal um ciclo mais novo que os daqui e, se achar, termina com erro até ele entrar em `CONJUNTOS`.
+
 Uso:
   python coleta/coletar_capes.py                      # baixa o que mudou desde capes/estado.json
   python coleta/coletar_capes.py --listar             # só mostra o que seria baixado
@@ -28,6 +31,7 @@ import json
 import re
 import sys
 import time
+import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -35,7 +39,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 PASTA_CAPES = RAIZ / 'capes'
 ARQ_ESTADO = PASTA_CAPES / 'estado.json'
 
-CKAN = 'https://dadosabertos.capes.gov.br/api/3/action/package_show'
+CKAN = 'https://dadosabertos.capes.gov.br/api/3/action/'
 AGENTE = {'User-Agent': 'Sabemos-coleta-capes/1.0 (+https://github.com/GSimas/Sabemos)'}
 
 SIGLA_UFSC = 'UFSC'
@@ -56,6 +60,15 @@ CONJUNTOS = {
     'autor-2021a2024': ('2021-a-2024-autor-da-producao-intelectual-de-programas-de-pos-graduacao-stricto-sensu-no-brasil', BIBLIOGRAFICA),
     'teses-2017a2020': ('2017-2020-catalogo-de-teses-e-dissertacoes-da-capes', TESES),
     'teses-2021a2024': ('2021-a-2024-catalogo-de-teses-e-dissertacoes-brasil', TESES),
+}
+
+# Prefixo da chave em CONJUNTOS → como o portal chama o conjunto, sem acento. Cada um sai em sua data, então
+# o ciclo novo é procurado em cada família. Os detalhes de produção técnica e artística não são coletados.
+FAMILIAS = {
+    'producao': r'^(?!.*\b(detalhes|autor) da ).*producao intelectual',
+    'detalhe': r'detalhes da producao intelectual bibliografica',
+    'autor': r'autor da producao intelectual',
+    'teses': r'teses e dissertacoes',
 }
 
 TAMANHO_AMOSTRA = 1 << 16
@@ -217,23 +230,44 @@ def sessao():
     return s
 
 
-def obter_pacote(s, nome, esperas=ESPERAS, dormir=None):
+def consultar_ckan(s, acao, params, rotulo, esperas=ESPERAS, dormir=None):
     """A API do CKAN às vezes fica minutos sem responder e depois volta: tenta de novo antes de desistir."""
     ultimo, tentativas = None, len(esperas) + 1
     for tentativa in range(1, tentativas + 1):
         try:
-            r = s.get(CKAN, params={'id': nome}, timeout=(30, 120))
+            r = s.get(CKAN + acao, params=params, timeout=(30, 120))
             r.raise_for_status()
             corpo = r.json()
             if not corpo.get('success'):
-                raise RuntimeError(f'CKAN recusou o pacote {nome}')
+                raise RuntimeError(f'CKAN recusou o pedido ({rotulo})')
             return corpo['result']
         except Exception as e:
             ultimo = e
         if tentativa < tentativas:
-            print(f'  pacote {nome}: falhou ({ultimo}); nova tentativa em {esperas[tentativa - 1]}s', flush=True)
+            print(f'  {rotulo}: falhou ({ultimo}); nova tentativa em {esperas[tentativa - 1]}s', flush=True)
             (dormir or time.sleep)(esperas[tentativa - 1])
     raise RuntimeError(ultimo)
+
+
+def obter_pacote(s, nome, esperas=ESPERAS, dormir=None):
+    return consultar_ckan(s, 'package_show', {'id': nome}, f'pacote {nome}', esperas, dormir)
+
+
+def ciclos_novos(s):
+    """Conjuntos das famílias coletadas com ano posterior ao último delas em `CONJUNTOS`."""
+    anos = lambda texto: [int(a) for a in re.findall(r'20\d\d', texto)]
+    ultimo = {f: max(a for c in CONJUNTOS if c.startswith(f + '-') for a in anos(c)) for f in FAMILIAS}
+    # O portal inteiro tem menos de 100 conjuntos; o `count` acusa se um dia não couber.
+    resposta = consultar_ckan(s, 'package_search', {'rows': 1000, 'fl': 'name,title'}, 'lista de conjuntos')
+    if not resposta['results'] or len(resposta['results']) < resposta['count']:
+        raise RuntimeError(f'lista de conjuntos incompleta: {len(resposta["results"])} de {resposta["count"]}')
+    novos = []
+    for p in resposta['results']:
+        texto = unicodedata.normalize('NFD', f'{p["title"]} {p["name"].replace("-", " ")}'.lower())
+        texto = ''.join(ch for ch in texto if not unicodedata.combining(ch))
+        if any(re.search(padrao, texto) and max(anos(texto), default=0) > ultimo[f] for f, padrao in FAMILIAS.items()):
+            novos.append(f'{p["title"]} ({p["name"]})')
+    return novos
 
 
 def baixar_e_filtrar(s, url, esperas=ESPERAS, dormir=None):
@@ -403,6 +437,14 @@ def main(argv=None):
     args = parser.parse_args(argv)
     baixados, removidos, falhas = coletar(args.somente or list(CONJUNTOS), forcar=args.forcar, listar=args.listar,
                                           prazo=args.prazo)
+    if not args.somente:
+        try:
+            for novo in ciclos_novos(sessao()):
+                falhas.append(('ciclo novo', f'{novo}: acrescente a CONJUNTOS'))
+                # Vira anotação na página da execução; fora do GitHub é só uma linha.
+                print(f'::error title=Ciclo novo na CAPES::{novo}. Acrescente a CONJUNTOS, em coleta/coletar_capes.py.')
+        except Exception as e:
+            falhas.append(('ciclo novo', f'não consegui procurar: {e}'))
     print(f'\n{len(baixados)} arquivo(s) gravado(s), {len(removidos)} removido(s), {len(falhas)} falha(s).')
     for conjunto, motivo in falhas:
         print(f'  falha em {conjunto}: {motivo}')

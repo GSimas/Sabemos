@@ -34,3 +34,26 @@ export function lotesDoRepositorio(raizRepo) {
   return readdirSync(pasta).filter((n) => BATCH_FILE.test(n)).sort()
     .map((n) => JSON.parse(gunzipSync(readFileSync(join(pasta, n))).toString('utf8')));
 }
+
+/**
+ * Lotes do catálogo extra (coleta/coletar_extras.py): iniciação científica e trabalhos de evento. Ficam em
+ * `coletas/extra`, fora das bases de teses e TCCs, para não entrar nos números do acervo nem no índice (ADR 008).
+ * Vale a regra dos lotes semanais: o handle presente num lote substitui os registros anteriores com ele.
+ */
+export function aplicarExtras(lotes) {
+  let registros = [];
+  const colecoes = new Map();
+  for (const lote of lotes) {
+    if (lote?.schema !== BATCH_SCHEMA || !Array.isArray(lote.registros) || !Array.isArray(lote.removidos) || !lote.colecoes) {
+      throw new Error('Lote do catálogo extra inválido. Build interrompido.');
+    }
+    const trocados = new Set([...lote.removidos, ...lote.registros.map(handle).filter(Boolean)]);
+    registros = [...registros.filter((r) => !trocados.has(handle(r))), ...lote.registros];
+    for (const [nome, specs] of Object.entries(lote.colecoes)) colecoes.set(nome, [...new Set([...(colecoes.get(nome) ?? []), ...specs])]);
+  }
+  const comRegistro = new Set(registros.map((r) => r.programa_origem));
+  const entradas = [...colecoes].filter(([nome]) => comRegistro.has(nome)).map(([nome, setSpecs]) => ({ nome, tipo: 'extra', setSpecs }));
+  const semColecao = [...comRegistro].find((nome) => !colecoes.has(nome));
+  if (semColecao !== undefined) throw new Error(`Coleção extra sem identificador: ${semColecao}. Build interrompido.`);
+  return { registros, entradas };
+}

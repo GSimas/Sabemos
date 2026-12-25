@@ -209,6 +209,20 @@ try {
   for (const l of producao.linhas) console.log(`  ${l}`);
   problemas.push(...producao.problemas);
 
+  // Iniciação científica e eventos (ADR 008, `extras.sql`): a carga cria as tabelas, então faltar é falha.
+  const { rows: [{ extrasInstalados }] } = await cliente.query("select to_regclass('public.trabalho_extra') is not null as \"extrasInstalados\"");
+  if (!extrasInstalados) problemas.push('trabalho_extra não existe: a carga não aplicou indice/extras.sql');
+  else {
+    const { rows: [x] } = await cliente.query(`
+      select (select count(*) from trabalho_extra) as trabalhos,
+             (select count(*) from trabalho_extra t where not exists (select 1 from trabalho_extra_pessoa p where p.trabalho_id = t.id)) as sem_pessoa,
+             panorama_extras('[["sustentabilidade","sustentável"]]'::jsonb, 5) as p`);
+    console.log(`  inic. cient./eventos ${Number(x.trabalhos).toLocaleString('pt-BR')} (à parte), ${x.p?.trabalhos ?? 0} sobre sustentabilidade`);
+    if (!Number(x.trabalhos)) problemas.push('trabalho_extra vazia: o UFSCão diria que não há iniciação científica nem eventos');
+    if (Number(x.sem_pessoa)) problemas.push(`${x.sem_pessoa} trabalhos de trabalho_extra sem pessoa: carga incompleta`);
+    if (!Number(x.p?.trabalhos)) problemas.push('panorama_extras não achou nada sobre sustentabilidade');
+  }
+
   // Contar não basta: as funções que a tela chama precisam responder.
   const t = Date.now();
   const { rows: [{ panorama }] } = await cliente.query(

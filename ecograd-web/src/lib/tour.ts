@@ -224,7 +224,7 @@ export interface ColecaoCandidata {
  */
 export function escolherColecaoDemo(colecoes: readonly ColecaoCandidata[]): ColecaoCandidata | null {
   const aptas = colecoes.filter((c) =>
-    c.total >= 60 && c.total <= 200
+    c.tipo !== 'extra' && c.total >= 60 && c.total <= 200
     && c.comOrientador / c.total > 0.9
     && c.comPalavras / c.total > 0.9
     && c.inicio !== null && c.fim !== null && c.fim - c.inicio >= 8);

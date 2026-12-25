@@ -7,7 +7,7 @@
 import { versaoPublicada } from '../lib/base-version';
 import { carregarManifestoColecoes, type CollectionManifest } from '../lib/collection-loader';
 import type { Documento } from '@/types';
-import { carregarBasePPG, carregarBaseTCC, normalizarDocumentos } from '../lib/data-loader';
+import { carregarBasePPG, carregarBaseTCC, nomesExtras, normalizarDocumentos } from '../lib/data-loader';
 import { recortarDocs, resumoRecorte, type ItemRecorte } from '../lib/recorte';
 import { registrosDoRecorte, type ConfigIndice, type RegistroRemoto } from '../lib/recorte-remoto';
 import { chaveBusca } from '../lib/utils';
@@ -92,6 +92,9 @@ async function carregarPeloIndice(
 ): Promise<Documento[] | { motivo: string } | null> {
   const itens = recorte.filter((i) => i.tipo !== 'Coleção');
   if (!itens.length) return null;
+  // O índice não tem iniciação científica nem eventos: essas coleções vêm da CDN, e o recorte as filtra depois.
+  const extras = nomesExtras(cursosTcc, manifest);
+  if (programas.length + cursosTcc.length === extras.length) return null;
   responder({ type: 'progress', text: 'Buscando os registros do recorte no índice...', value: 5 });
   const files = (manifest as CollectionManifest & { files?: Record<string, string> }).files;
   const resposta = await registrosDoRecorte(indice, itens, files);
@@ -106,11 +109,17 @@ async function carregarPeloIndice(
   const chave = (n: string) => chaveBusca(n.trim());
   const inteiras = new Set(recorte.filter((i) => i.tipo === 'Coleção').map((i) => chave(i.nome)));
   const progs = programas.filter((p) => inteiras.has(chave(p)));
-  const cursos = cursosTcc.filter((c) => inteiras.has(chave(c)));
+  const cursos = cursosTcc.filter((c) => inteiras.has(chave(c)) || extras.includes(c));
   const baixadas = new Set([...progs, ...cursos].map(chave));
   const daCdn = await baixarColecoes(progs, cursos, manifest, 10);
   // O que o banco trouxe de uma coleção já baixada inteira já está em `daCdn`.
-  const doBanco = resposta.registros.filter((x: RegistroRemoto) => !baixadas.has(chave(String(x.r.programa_origem ?? ''))));
+  // Com catálogo extra na seleção, o banco só completa as coleções escolhidas: quem marcou só a iniciação
+  // científica de uma pessoa não pediu as teses dela.
+  const pedidas = new Set([...programas, ...cursosTcc].map(chave));
+  const doBanco = resposta.registros.filter((x: RegistroRemoto) => {
+    const colecao = chave(String(x.r.programa_origem ?? ''));
+    return !baixadas.has(colecao) && (!extras.length || pedidas.has(colecao));
+  });
   const docs = [...daCdn, ...normalizarDocumentos(doBanco.map((x) => x.r))];
   const colecoes = new Set(doBanco.map((x) => String(x.r.programa_origem ?? ''))).size;
   const inteirasTexto = baixadas.size ? `, mais ${baixadas.size} ${baixadas.size === 1 ? 'coleção inteira' : 'coleções inteiras'}` : ', sem baixar coleção inteira';

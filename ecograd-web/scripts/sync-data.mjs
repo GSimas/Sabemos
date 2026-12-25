@@ -1,9 +1,9 @@
 import { gunzipSync } from 'node:zlib';
 import { COVERAGE_SCHEMA, summarizeCollections, catalogEntries, panoramaAcervo } from './collection-metadata.mjs';
 import { collectionShards, SHARD_SCHEMA } from './collection-shards.mjs';
-import { aplicarColetas, BATCH_FILE } from './collection-batches.mjs';
+import { aplicarColetas, aplicarExtras, BATCH_FILE } from './collection-batches.mjs';
 import { orientacoesShard } from './orientacoes-index.mjs';
-import { buscaShards } from './busca-index.mjs';
+import { buscaExtraShard, buscaShards } from './busca-index.mjs';
 import { createHash } from 'node:crypto';
 /**
  * Copia as bases do repositório Python (raiz do projeto) para `public/data/`,
@@ -64,14 +64,21 @@ const bases = aplicarColetas(
 );
 if (nomesLotes.length) console.log(`[sync-data] ${nomesLotes.length} lote(s) da coleta semanal aplicados.`);
 
+// Iniciação científica e eventos: catálogo à parte (ADR 008). A chave no manifesto não começa por `coletas/`
+// de propósito, porque é por esse prefixo que o app confere a idade do índice, que não tem estes registros.
+const pastaExtras = join(pastaColetas, 'extra');
+const nomesExtras = existsSync(pastaExtras) ? readdirSync(pastaExtras).filter((n) => BATCH_FILE.test(n)).sort() : [];
+for (const n of nomesExtras) hashes[`extra/${n}`] = hash(join(pastaExtras, n));
+const extras = aplicarExtras(nomesExtras.map((n) => lerGz(join(pastaExtras, n))));
+
 const version = createHash('sha256').update(JSON.stringify(hashes)).digest('hex');
 const coveragePath = join(destino, 'colecoes-cobertura.json');
-const entries = catalogEntries(JSON.parse(readFileSync(join(destino, ARQUIVOS[0]), 'utf8')), JSON.parse(readFileSync(join(destino, ARQUIVOS[1]), 'utf8')));
+const entries = [...catalogEntries(JSON.parse(readFileSync(join(destino, ARQUIVOS[0]), 'utf8')), JSON.parse(readFileSync(join(destino, ARQUIVOS[1]), 'utf8'))), ...extras.entradas];
 const colecoes = [];
-const collections = { schema: SHARD_SCHEMA, ppg: [], tcc: [] };
+const collections = { schema: SHARD_SCHEMA, ppg: [], tcc: [], extra: [] };
 const generated = new Set();
-for (const tipo of ['ppg', 'tcc']) {
-  const records = bases[tipo];
+for (const tipo of ['ppg', 'tcc', 'extra']) {
+  const records = tipo === 'extra' ? extras.registros : bases[tipo];
   const catalog = entries.filter((e) => e.tipo === tipo);
   const shards = collectionShards(records, catalog.map(e => e.nome));
   collections[tipo] = shards.map(s => s.descriptor);
@@ -100,14 +107,15 @@ const orientacoes = publicar(orientacoesShard([...bases.ppg, ...bases.tcc]));
 const partesDaBusca = buscaShards(bases);
 const busca = publicar(partesDaBusca.nomes);
 const buscaTitulos = publicar(partesDaBusca.titulos);
+const buscaExtra = publicar(buscaExtraShard(extras.registros));
 // O acervo inteiro em números: o navegador carrega só as coleções escolhidas e
 // nunca teria como contar pessoas ou trabalhos distintos do conjunto todo.
 const panorama = panoramaAcervo(bases);
 writeFileSync(coveragePath, JSON.stringify({ schema: COVERAGE_SCHEMA, version, bytes: { ppg: statSync(join(destino, ARQUIVOS[2])).size, tcc: statSync(join(destino, ARQUIVOS[3])).size }, colecoes, panorama }));
 // Stable scientific version: delivery changes do not invalidate equivalent checkpoints.
-writeFileSync(join(destino, 'manifest.json.tmp'), JSON.stringify({ version, files: hashes, collections, orientacoes, busca, buscaTitulos }));
+writeFileSync(join(destino, 'manifest.json.tmp'), JSON.stringify({ version, files: hashes, collections, orientacoes, busca, buscaTitulos, buscaExtra }));
 renameSync(join(destino, 'manifest.json.tmp'), join(destino, 'manifest.json'));
 for (const filename of readdirSync(destino)) {
-  if (/^(colecao|orientacoes|busca|busca-titulos)-[a-f0-9]{64}\.json\.gz$/.test(filename) && !generated.has(filename)) unlinkSync(join(destino, filename));
+  if (/^(colecao|orientacoes|busca|busca-titulos|busca-extra)-[a-f0-9]{64}\.json\.gz$/.test(filename) && !generated.has(filename)) unlinkSync(join(destino, filename));
 }
-console.log(`[sync-data] Prévia de ${colecoes.length} coleções e panorama de ${panorama.registros} registros gerados.`);
+console.log(`[sync-data] Prévia de ${colecoes.length} coleções e panorama de ${panorama.registros} registros gerados; ${extras.registros.length} no catálogo extra.`);

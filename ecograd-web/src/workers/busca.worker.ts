@@ -18,7 +18,7 @@
  * normalizadas — ninguém normaliza de novo.
  */
 import {
-  anexarTitulos, calcularChaves, carregarParteBusca, casarNoAcervo, lerManifestoBusca, ordenarAchados, tamanhosDasColecoes,
+  anexarTitulos, calcularChaves, carregarParteBusca, casarNoAcervo, juntarPapeis, lerManifestoBusca, ordenarAchados, tamanhosDasColecoes,
   type ChavesProntas, type IndiceBusca, type ManifestoBusca, type ResultadoBusca,
 } from '../lib/busca-global';
 import { buscarNoServidor, servidorResponde } from '../lib/busca-remota';
@@ -32,7 +32,11 @@ export type PedidoBusca =
   | { tipo: 'exportar'; id: number };
 
 /** De onde veio a resposta, e se ela já considera o acervo inteiro (com os títulos). */
-export interface AchadosBusca { itens: ResultadoBusca[]; completo: boolean; origem: 'local' | 'servidor' }
+export interface AchadosBusca {
+  itens: ResultadoBusca[]; completo: boolean; origem: 'local' | 'servidor';
+  /** Achados na iniciação científica e nos eventos (ADR 008), à parte para não somar aos registros de ninguém. */
+  extras: ResultadoBusca[];
+}
 
 export type RespostaBusca =
   | { tipo: 'pronto'; id: number; total: number }
@@ -102,9 +106,26 @@ function preparar() {
   return nomes;
 }
 
+/** O catálogo extra, já com as chaves. Sem ele a busca principal segue igual, então a falha não derruba nada. */
+let extra: (ChavesProntas & { indice: IndiceBusca }) | null = null;
+const MAX_EXTRAS = 15;
+async function prepararExtra() {
+  if (extra) return;
+  try {
+    const m = await lerManifesto();
+    if (!m.buscaExtra) return;
+    const indice = await carregarParteBusca('extra', m);
+    extra = { indice, ...calcularChaves(indice) };
+  } catch (erro) {
+    console.warn('A busca em iniciação científica e eventos não carregou.', erro);
+  }
+}
+const buscarExtras = (termos: string[]) =>
+  (extra ? juntarPapeis(ordenarAchados(extra.indice, casarNoAcervo(extra.chaves, termos), 500)).slice(0, MAX_EXTRAS) : []);
+
 /** Resolve com o catálogo inteiro: os títulos anexados ao fim da primeira parte. */
 function completar() {
-  titulos ??= Promise.all([preparar(), lerManifesto().then((m) => carregarParteBusca('titulos', m))]).then(([c, parte]) => {
+  titulos ??= Promise.all([preparar(), lerManifesto().then((m) => carregarParteBusca('titulos', m)), prepararExtra()]).then(([c, parte]) => {
     if (!c.completo) {
       anexarTitulos(c.indice, parte, c);
       c.completo = true;
@@ -137,11 +158,11 @@ let servidorFora: string | null = null;
 
 async function buscar(consulta: string, limite: number, remoto?: ConfigIndice): Promise<AchadosBusca> {
   const termos = termosBusca(consulta);
-  if (termos.join('').length < 2) return { itens: [], completo: true, origem: 'local' };
+  if (termos.join('').length < 2) return { itens: [], completo: true, origem: 'local', extras: [] };
   if (remoto && !catalogo?.completo && !servidorFora && servidorResponde(termos)) {
     const m = await lerManifesto();
     const r = await buscarNoServidor(remoto, termos, limite, m.files, tamanhosDasColecoes(m));
-    if (r.ok) return { itens: r.itens, completo: true, origem: 'servidor' };
+    if (r.ok) return { itens: r.itens, completo: true, origem: 'servidor', extras: buscarExtras(termos) };
     servidorFora = r.motivo;
     console.info(`Busca pelo índice desligada nesta visita: ${r.motivo}. A busca usa o catálogo.`);
   }
@@ -149,7 +170,7 @@ async function buscar(consulta: string, limite: number, remoto?: ConfigIndice): 
   const candidatos = ultima && refina(termos, ultima.termos) ? ultima.posicoes : undefined;
   const achados = casarNoAcervo(c.chaves, termos, candidatos);
   ultima = { termos, posicoes: achados.map(([, i]) => i) };
-  return { itens: ordenarAchados(c.indice, achados, limite), completo: c.completo, origem: 'local' };
+  return { itens: ordenarAchados(c.indice, achados, limite), completo: c.completo, origem: 'local', extras: buscarExtras(termos) };
 }
 
 ctx.addEventListener('message', async (evento: MessageEvent<PedidoBusca>) => {

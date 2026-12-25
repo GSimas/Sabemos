@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Info } from 'lucide-react';
 import { CabecalhoBloco } from '@/components/ui/BlocoEmJanela';
 import type { ConfigIndice } from '@/lib/recorte-remoto';
-import { contarPorTipo, filtrarPorTipo, hashesPublicados, NOTA_AUTORES_NO_SABEMOS, resumoPorTipo, rotuloMostrarMais, type TipoObra } from '@/lib/producao-tese';
-import { buscarProducaoDoOrientador, urlsDasTeses, type PessoaCapes } from '@/lib/producao-orientador';
+import { useProducaoDoOrientador } from '@/hooks/useProducaoDoOrientador';
+import { contarPorTipo, filtrarPorTipo, NOTA_AUTORES_NO_SABEMOS, resumoPorTipo, rotuloMostrarMais, type TipoObra } from '@/lib/producao-tese';
+import type { PessoaCapes } from '@/lib/producao-orientador';
 import { FiltroTipo, Obra, TentarNovamente } from './ProducaoDaTese';
 
 /** Obras por vez: um orientador chega a 377 declaradas. */
@@ -16,18 +16,7 @@ const POR_VEZ = 10;
  * CAPES → autoria). Sem ranking; falha de consulta nunca aparece como "sem produção".
  */
 export function ProducaoDoOrientador({ config, urls }: { config: ConfigIndice; urls: readonly string[] }) {
-  const enviadas = urlsDasTeses(urls);
-  const consulta = useQuery({
-    queryKey: ['producao-do-orientador', enviadas],
-    // Lança: devolvida como dado, a falha ficaria no cache até recarregar a página.
-    queryFn: async ({ signal }) => {
-      const r = await buscarProducaoDoOrientador(config, enviadas, await hashesPublicados(signal), signal);
-      if (!r.ok) throw new Error(r.motivo);
-      return r.valor.pessoas;
-    },
-    staleTime: Infinity,
-    retry: false,
-  });
+  const { consulta, enviadas } = useProducaoDoOrientador(config, urls);
   const pessoas = consulta.data;
   return <div className="space-y-4">
     <CabecalhoBloco titulo="Produção declarada à CAPES"><p>Artigos, trabalhos em anais, livros e capítulos de 2017 a 2024 em que a pessoa aparece como autora, como os programas de pós-graduação os declararam à CAPES. A pessoa é achada pelas teses: só entram as teses deste nome em que a CAPES registra um orientador com o mesmo nome. A lista não é toda a produção da pessoa, não é um ranking, e títulos e nomes reproduzem a declaração.</p><p>{NOTA_AUTORES_NO_SABEMOS}</p></CabecalhoBloco>

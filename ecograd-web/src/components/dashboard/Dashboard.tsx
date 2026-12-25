@@ -17,6 +17,7 @@ import { PainelRelacionados } from '@/components/results/Relacoes';
 import { relacionados } from '@/lib/resultados';
 import { ComparacaoColecoes, TiposFontePorColecao } from './ComparacaoColecoes';
 import { resumoRegistros, periodoTexto } from '@/lib/resultados';
+import { ehColecaoExtra, ehNivelExtra } from '@/lib/entities';
 import { RecorteAtivo } from '@/components/layout/RecorteAtivo';
 import { configProducaoCapes } from '@/lib/config-indice';
 import { programasDasColecoes } from '@/lib/programas-capes';
@@ -44,8 +45,11 @@ export function Dashboard() {
   const recortada = useSabemosStore((s) => s.recorte.some((i) => i.tipo !== 'Coleção'));
   const ppg = useSabemosStore((s) => s.programasSelecionados);
   const tcc = useSabemosStore((s) => s.cursosTccSelecionados);
+  // `cursosTccSelecionados` guarda também as coleções de iniciação científica e de eventos.
+  const soTcc = tcc.filter((n) => !ehColecaoExtra(n));
   const nomes = useMemo(() => [...new Set([...ppg, ...tcc, ...docs.map((d) => d.programa_origem)])].sort(), [docs, ppg, tcc]);
   const cobertura = useMemo(() => resumoRegistros(docs), [docs]);
+  const extras = useMemo(() => docs.filter((d) => ehNivelExtra(d.nivel_academico)).length, [docs]);
   const docsPpg = useMemo(() => docs.filter((d) => ppg.includes(d.programa_origem) && !tcc.includes(d.programa_origem)), [docs, ppg, tcc]);
   // Produção declarada à CAPES dos programas ligados pelas teses às coleções de pós selecionadas.
   const producaoCapes = configProducaoCapes();
@@ -93,6 +97,11 @@ export function Dashboard() {
       </header>
 
       <RecorteAtivo />
+
+      {extras > 0 && extras < docs.length && <p role="note" className="text-sm leading-relaxed text-amber-200">
+        Esta análise mistura {extras.toLocaleString('pt-BR')} {extras === 1 ? 'registro' : 'registros'} de iniciação científica ou de eventos com {(docs.length - extras).toLocaleString('pt-BR')} de
+        teses, dissertações e TCCs. Os indicadores somam todos; o gráfico por ano separa os tipos.
+      </p>}
 
       {/* A série no tempo e, ao lado, todos os indicadores de uma vez (pedido do dono, 17/12/2026: sem faixa rolando). */}
       <div className={cn('grid gap-4', cobertura.anos > 1 && 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
@@ -154,7 +163,8 @@ export function Dashboard() {
           <div className="space-y-6">
             <section className="space-y-3">
               <h2 className="text-lg font-semibold">Fontes e contexto institucional</h2>
-              {tcc.length > 0 && <p className="text-sm text-slate-300">O catálogo de TCCs inclui graduação ou especialização; há {tcc.length} {tcc.length === 1 ? 'coleção selecionada' : 'coleções selecionadas'}. Essas coleções não recebem nota de programa CAPES. Tipos inconsistentes ou “Outros” são mantidos como registrados na base.</p>}
+              {soTcc.length > 0 && <p className="text-sm text-slate-300">O catálogo de TCCs inclui graduação ou especialização; há {soTcc.length} {soTcc.length === 1 ? 'coleção selecionada' : 'coleções selecionadas'}. Essas coleções não recebem nota de programa CAPES. Tipos inconsistentes ou “Outros” são mantidos como registrados na base.</p>}
+              {soTcc.length < tcc.length && <p className="text-sm text-slate-300">A iniciação científica e os trabalhos de evento têm catálogo próprio, fora dos números do acervo, e não recebem nota de programa CAPES.</p>}
               {ppg.length > 0 ? <section aria-labelledby="fontes-capes" className="space-y-2"><h3 id="fontes-capes" className="text-base font-semibold">Vínculos CAPES e síntese por IA</h3><FichaTecnica docs={docsPpg} programas={ppg.filter((n) => !tcc.includes(n))} /></section> : <p className="text-sm text-slate-300">Não há coleção de pós-graduação selecionada para a ficha institucional. O Panorama UFSC completo continua disponível no menu.</p>}
             </section>
             {/* Abertos, sem recolher (pedido do dono): a janela já é o lugar do detalhe. */}

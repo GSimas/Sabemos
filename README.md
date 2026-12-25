@@ -427,12 +427,13 @@ netlify.toml                  # na raiz, com base = "ecograd-web" (o deploy anti
 docs/                         # ADRs e aferição: o porquê de cada decisão, com os números
 coleta/                       # coletor Python do DSpace da UFSC
 coletas/                      # lotes semanais, aplicados sobre as bases
+coletas/extra/                # iniciação científica e eventos, catálogo à parte (ADR 008)
 sabemos-mcp/                  # ferramentas MCP do acervo (npm e /mcp do site)
 ecograd-web/
 ├── wrangler.jsonc            # Worker do Cloudflare: arquivos estáticos + funções + Durable Object
 ├── worker/                   # roteia /api/* para as funções; /mcp; cota da cortesia
 ├── netlify/functions/        # funções no padrão web (Request → Response), servidas pelo Worker
-├── indice/                   # schema.sql (canônico), recorte.sql e busca.sql
+├── indice/                   # schema.sql (canônico), recorte.sql, busca.sql, extras.sql…
 ├── scripts/                  # sincronização, derivação e carga do índice, aferição, paridade
 ├── src/lib/                  # motores analíticos, prompts e guardrails, em TypeScript puro
 ├── src/workers/              # ingestão, busca e redes complexas fora da main thread

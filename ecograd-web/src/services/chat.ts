@@ -21,8 +21,7 @@ async function responder(dossie:DossieConsultor,config:ConfigIA,historico:readon
  const enviado=historicoEnviado(historico,cortesia?LIMITE_HISTORICO_CORTESIA:undefined);
  let modelo:string|undefined;
  const mensagens=[...herdados,...enviado];
- const conversa=mensagens.reduce((n,m)=>n+m.content.length,0);
- const content=await conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia,conversa),mensagens,onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);});
+ const content=await conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia,mensagens),mensagens,onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);});
  return {role:'assistant',content,modelo};
 }
 /** BYOK: a chamada sai do navegador direto para o provedor escolhido pelo usuário. */

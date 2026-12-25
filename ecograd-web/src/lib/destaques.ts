@@ -6,6 +6,7 @@
  * papel divergir da tela na primeira correção.
  */
 import type { Documento, SnaGlobal } from '@/types';
+import { ehNivelExtra } from './entities';
 
 export interface Genealogia {
   /**
@@ -28,6 +29,7 @@ export function calcularGenealogia(
   const autorProgramas = new Map<string, Map<string, Set<string>>>();
 
   for (const d of docs) {
+    if (ehNivelExtra(d.nivel_academico)) continue;
     for (const autor of d.autores) {
       if (!orientadoresAtivos.has(autor) || !d.orientador || d.orientador === autor) continue;
       let formados = formadores.get(d.orientador);

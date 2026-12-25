@@ -15,8 +15,19 @@ export function normalizarNivel(nivel: unknown): NivelCanonico {
     return 'Dissertações';
   }
   if (s.includes('tcc') || s.includes('conclus') || s.includes('gradua')) return 'TCC';
+  if (s === 'iniciação científica') return 'Iniciação Científica';
+  if (s === 'trabalho em evento') return 'Trabalhos em Evento';
   return 'Outros';
 }
+
+/** Do catálogo extra (ADR 008): não é trabalho de conclusão, e não conta como orientação formal nem como formação. */
+export const ehNivelExtra = (nivel: unknown) => ['Iniciação Científica', 'Trabalhos em Evento'].includes(normalizarNivel(nivel));
+
+/**
+ * A coleção é do catálogo extra? Na seleção ela divide a lista `cursosTcc` com os TCCs, e o que as distingue é o
+ * prefixo que `coleta/coletar_extras.py` põe em todo nome (há teste dos dois lados).
+ */
+export const ehColecaoExtra = (nome: string) => /^(Iniciação Científica|Evento): /.test(nome);
 
 /** Transcrição de `_extrair_entidades_por_tipo` (backend.py:1760). */
 export function extrairEntidadesPorTipo(doc: Documento, tipo: string): string[] {

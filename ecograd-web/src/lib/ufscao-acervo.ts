@@ -67,6 +67,21 @@ export interface Panorama {
   amostra: ObraAmostra[] | null;
 }
 
+/**
+ * O tema na iniciação científica e nos trabalhos de evento (`panorama_extras`, ADR 008). Fica fora de `Panorama` de
+ * propósito: são números que nunca se somam aos de teses, dissertações e TCCs.
+ */
+export interface PanoramaExtras {
+  trabalhos: number;
+  trabalhos_sem_resumo?: number;
+  por_tipo?: Array<[string, number]> | null;
+  por_ano?: Array<[number, number]> | null;
+  por_colecao?: Array<[string, number]> | null;
+  amostra: ObraAmostra[] | null;
+  /** A busca não respondeu: a resposta declara, em vez de dizer que não há nenhum. */
+  falhou?: boolean;
+}
+
 export interface Dados { sql: string; linhas: Record<string, unknown>[]; truncado: boolean }
 
 /**
@@ -131,8 +146,17 @@ function historicoTexto(turnos: readonly Turno[]) {
   ).join('\n') + '\n\n';
 }
 
+/** A view só existe depois da carga com `extras.sql`: sem ela no dicionário, o modelo não pode ser mandado a ela. */
+const VIEW_EXTRAS = 'iniciacao_cientifica_e_eventos';
+const REGRA_SQL_EXTRAS = `
+- Iniciação científica e trabalhos de evento são um conjunto À PARTE, só nas views ${VIEW_EXTRAS} e ${VIEW_EXTRAS}_pessoas. Use-as quando a pergunta falar de iniciação científica, PIBIC, anais, colóquio, congresso ou evento. "Trabalhos", "produção" e "acervo", sem mais, são teses, dissertações e TCCs: use as outras views.
+- Nunca some os dois conjuntos numa coluna só. Se a pergunta pedir os dois, traga uma linha ou coluna para cada, com o nome do conjunto.
+- Em "tema" e "misto", os dois conjuntos já são buscados pelos mesmos grupos: não crie grupo com "iniciação científica" nem "evento".
+- Quantas iniciações científicas alguém orientou: select count(distinct trabalho_id) as trabalhos_de_iniciacao_cientifica from ${VIEW_EXTRAS}_pessoas where papel = 'Orientador' and tipo = 'Iniciação Científica' and nome_tokens @> tokens_de_nome('nome'). Agrupe por nome quando mais de uma pessoa puder casar.`;
+
 export function promptPlanejamento(dicionario: string, pergunta: string, turnos: readonly Turno[] = []) {
-  const sistema = `Você planeja como responder perguntas sobre o acervo do Sabemos: teses, dissertações e TCCs da UFSC, com cerca de 92 mil registros. Você NÃO responde a pergunta: decide o que consultar no banco e devolve SOMENTE um objeto JSON, sem texto antes ou depois, sem cercas de código.
+  const comExtras = dicionario.includes(VIEW_EXTRAS);
+  const sistema = `Você planeja como responder perguntas sobre o acervo do Sabemos: teses, dissertações e TCCs da UFSC, com cerca de 97 mil registros${comExtras ? ', e, contados à parte, cerca de 15 mil trabalhos de iniciação científica e de eventos' : ''}. Você NÃO responde a pergunta: decide o que consultar no banco e devolve SOMENTE um objeto JSON, sem texto antes ou depois, sem cercas de código.
 
 Formato:
 {"tipo": "dados" | "tema" | "misto" | "conversa" | "fora", "sql": "...", "grupos": [["...", "..."], ["..."]], "colecao": "...", "ano_min": 2000, "ano_max": 2026, "motivo": "..."}
@@ -159,7 +183,7 @@ Regras do SQL:
 - Palavras-chave (termo) estão em minúsculas e sem acento: compare com sem_acento('...').
 - Coleção pelo nome: colecao ilike '%parte do nome%'. Sigla de programa não está no nome da coleção: escreva o nome por extenso (PPGEGC → engenharia e gestão do conhecimento; use _ no lugar de letras acentuadas).
 - Ao comparar pessoas na rede, filtre escopo e use ranking_entre_pessoas.
-- Perguntas de seguimento herdam o assunto, a pessoa e o recorte da conversa.
+- Perguntas de seguimento herdam o assunto, a pessoa e o recorte da conversa.${comExtras ? REGRA_SQL_EXTRAS : ''}
 
 DICIONÁRIO DAS VIEWS
 ${dicionario}
@@ -222,8 +246,9 @@ export interface Fonte {
   origem?: ObraAmostra['origem'];
 }
 
-export const fontesDaAmostra = (panorama: Panorama | null): Fonte[] =>
-  (panorama?.amostra ?? []).map((o, i) => ({ numero: i + 1, documentoId: o.documento_id, titulo: o.titulo, ano: o.ano, colecao: o.colecao, url: o.url, origem: o.origem }));
+/** As obras citáveis, na numeração dos `[n]`: a amostra do tema e, em seguida, a dos extras. */
+export const fontesDaAmostra = (panorama: Panorama | null, extras: PanoramaExtras | null = null): Fonte[] =>
+  [...(panorama?.amostra ?? []), ...(extras?.amostra ?? [])].map((o, i) => ({ numero: i + 1, documentoId: o.documento_id, titulo: o.titulo, ano: o.ano, colecao: o.colecao, url: o.url, origem: o.origem }));
 
 const lista = (pares: Array<[string | number, number]> | null | undefined, n = 10) =>
   (pares ?? []).slice(0, n).map(([k, v]) => `${k}: ${v}`).join('; ') || 'nenhum';
@@ -253,17 +278,38 @@ function marcadoresDoPanorama(p: Panorama): string[] {
   ];
 }
 
+/** As obras de uma amostra como o modelo as lê, numeradas a partir de `inicio`. */
+const obrasNumeradas = (obras: readonly ObraAmostra[], inicio = 0) => cercarDadosDoAcervo(obras.map((o, i) => [
+  `[${inicio + i + 1}] ${o.titulo} (${o.ano ?? 'sem ano'}) — ${o.colecao} · ${o.nivel ?? 'nível não informado'}${o.origem === 'significado' ? ' · ACHADA SÓ POR SIGNIFICADO (não usa os termos da busca)' : ''}`,
+  `    Autoria: ${(o.autores ?? []).join('; ') || 'não informada'} · Orientação: ${o.orientador || 'não informada'}`,
+  `    Palavras-chave: ${(o.palavras_chave ?? []).slice(0, 8).join('; ') || 'não informadas'}`,
+  `    Trecho do resumo: ${o.trecho ? o.trecho.replace(/\s+/g, ' ').slice(0, MAX_CARACTERES_TRECHO) : 'sem resumo utilizável'}`,
+].join('\n')).join('\n'));
+
+/** O tema fora das teses, dissertações e TCCs, num bloco próprio: os números daqui não se somam aos de cima. */
+function blocoExtras(x: PanoramaExtras | null, inicio: number) {
+  if (!x) return '';
+  const titulo = 'INICIAÇÃO CIENTÍFICA E EVENTOS (conjunto À PARTE das teses, dissertações e TCCs)';
+  if (x.falhou) return `${titulo}: a busca não respondeu. Diga, numa frase, que eles ficaram de fora desta resposta; não diga que não existem.`;
+  if (!x.trabalhos) return `${titulo}: nenhum trabalho usa os termos da busca.`;
+  return [
+    `${titulo}: números exatos, que não entram no PANORAMA DO TEMA. Dê-os em separado e NUNCA os some.`,
+    `- Trabalhos encontrados: ${x.trabalhos}; sem resumo utilizável: ${x.trabalhos_sem_resumo ?? 0}`,
+    `- Por tipo: ${lista(x.por_tipo)}`,
+    `- Por coleção (top 10): ${lista(x.por_colecao)}`,
+    `- Por ano: ${lista(x.por_ano, 60)}`,
+    '',
+    `AMOSTRA DE INICIAÇÃO CIENTÍFICA E EVENTOS (${(x.amostra ?? []).length} de ${x.trabalhos} trabalhos; cite como [n], dizendo o tipo):`,
+    obrasNumeradas(x.amostra ?? [], inicio),
+  ].join('\n');
+}
+
 function blocoPanorama(p: Panorama | null, plano: Plano, erro: string | null) {
   if (erro) return `PANORAMA DO TEMA: a busca falhou (${erro}). O tema pode ser amplo demais: sugira restringir por programa ou período.`;
   if (!p) return '';
   const semAmostra = !(p.amostra ?? []).length;
   if (!p.obras && semAmostra) return `PANORAMA DO TEMA: nenhuma obra encontrada para ${JSON.stringify(plano.grupos)}${plano.colecao ? ` na coleção "${plano.colecao}"` : ''}${p.busca_por_significado ? ', nem pelos termos nem por significado' : ''}.`;
-  const amostra = cercarDadosDoAcervo((p.amostra ?? []).map((o, i) => [
-    `[${i + 1}] ${o.titulo} (${o.ano ?? 'sem ano'}) — ${o.colecao} · ${o.nivel ?? 'nível não informado'}${o.origem === 'significado' ? ' · ACHADA SÓ POR SIGNIFICADO (não usa os termos da busca)' : ''}`,
-    `    Autoria: ${(o.autores ?? []).join('; ') || 'não informada'} · Orientação: ${o.orientador || 'não informada'}`,
-    `    Palavras-chave: ${(o.palavras_chave ?? []).slice(0, 8).join('; ') || 'não informadas'}`,
-    `    Trecho do resumo: ${o.trecho ? o.trecho.replace(/\s+/g, ' ').slice(0, MAX_CARACTERES_TRECHO) : 'sem resumo utilizável'}`,
-  ].join('\n')).join('\n'));
+  const amostra = obrasNumeradas(p.amostra ?? []);
   if (p.amplo_demais) {
     return [
       'PANORAMA DO TEMA: o tema é amplo demais para contar as obras dentro do limite de tempo do banco. NÃO dê nenhum número de obras. As obras abaixo vieram só da busca por significado, como exemplos. Diga isso e sugira restringir por programa, período ou um subtema.',
@@ -289,7 +335,7 @@ function blocoPanorama(p: Panorama | null, plano: Plano, erro: string | null) {
   ].join('\n');
 }
 
-export function promptResposta(pergunta: string, plano: Plano, dados: Dados | null, erroSql: string | null, panorama: Panorama | null, erroPanorama: string | null, turnos: readonly Turno[] = [], indiceAtrasado = false) {
+export function promptResposta(pergunta: string, plano: Plano, dados: Dados | null, erroSql: string | null, panorama: Panorama | null, erroPanorama: string | null, turnos: readonly Turno[] = [], indiceAtrasado = false, extras: PanoramaExtras | null = null) {
   const sistema = `${PERSONA_UFSCAO}
 
 ${REGRAS_DE_SEGURANCA}
@@ -299,6 +345,7 @@ REGRAS DA RESPOSTA
 - Cada afirmação sobre um trabalho da AMOSTRA leva a citação [n] logo depois. Colchetes com número servem SÓ para obras da AMOSTRA: sem AMOSTRA no contexto, não use [n] nenhum, nem para numerar linhas de DADOS. Nunca invente título, pessoa, ano ou vínculo.
 - A amostra é parte do total: descreva tendências com o PANORAMA e use a amostra como exemplos, sem dizer que ela é o conjunto.
 - Obra marcada "ACHADA SÓ POR SIGNIFICADO" não usa os termos da busca: pode ser exemplo valioso de vocabulário diferente, mas confira pelo trecho se trata mesmo do tema e nunca a some às contagens.
+- Iniciação científica e trabalhos de evento, quando aparecem no CONTEXTO, são um conjunto à parte: conte-os em separado, diga o tipo e nunca os some a teses, dissertações e TCCs nem os use em ranking de orientação delas.
 - O último ano do acervo está em coleta: não chame seus números de queda nem de projeção.
 - Pessoas foram unificadas automaticamente a partir das grafias do acervo, sem revisão humana; macrotema é classificação automática da base, não categoria oficial; o último ano do acervo ainda está em coleta.${indiceAtrasado ? '\n- O índice que você consultou foi gerado de uma versão anterior das bases e pode estar atrás do que a busca do Sabemos mostra. Diga isso na resposta, numa frase, e avise que trabalhos recentes podem faltar.' : ''}
 - Se a consulta falhou ou nada foi encontrado, diga isso com clareza e sugira como reformular (outros termos, um programa, um período).
@@ -312,7 +359,7 @@ ${REGRA_MARCAS}
 ${REGRA_HABILIDADES}`;
   const contexto = plano.tipo === 'conversa' || plano.tipo === 'fora'
     ? `TIPO: ${plano.tipo}${plano.motivo ? ` — ${plano.motivo}` : ''}. Nenhuma consulta foi feita.`
-    : [blocoDados(dados, erroSql), blocoPanorama(panorama, plano, erroPanorama)].filter(Boolean).join('\n\n');
+    : [blocoDados(dados, erroSql), blocoPanorama(panorama, plano, erroPanorama), blocoExtras(extras, (panorama?.amostra ?? []).length)].filter(Boolean).join('\n\n');
   const mensagem = `${historicoTexto(turnos)}PERGUNTA: ${pergunta}\n\nCONTEXTO\n${contexto}`;
   return { sistema, mensagem };
 }

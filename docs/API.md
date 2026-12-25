@@ -165,6 +165,23 @@ restringir por coleção ou período, não insistir.
 
 ---
 
+## Iniciação científica e eventos, à parte
+
+`panorama_extras` procura o mesmo tema nos trabalhos de iniciação científica e nos anais de eventos. É um conjunto
+separado: nenhum outro endpoint o inclui, e os totais não se somam aos de teses, dissertações e TCCs.
+
+```bash
+curl -s -X POST "$SABEMOS_URL/rest/v1/rpc/panorama_extras" … \
+  -d '{"grupos":[["gestão universitária"]],"amostra":8,"colecao_filtro":null,"ano_min":null,"ano_max":null}'
+# → {"consulta":"…","trabalhos":352,"trabalhos_sem_resumo":…,"por_tipo":[["Trabalho em Evento",348],…],
+#    "por_ano":[…],"por_colecao":[…],"amostra":[…]}
+```
+
+A amostra (1 a 30) traz uma obra de cada coleção antes da segunda de qualquer uma. Os `documento_id` daqui (`extra:N`)
+mudam a cada carga e não servem em `resumos_das_obras`.
+
+---
+
 ## SQL somente leitura
 
 `consultar` executa **um** `SELECT` (ou `WITH … SELECT`) sobre views comentadas, com privilégio de
@@ -200,6 +217,8 @@ select visao, descricao_visao, coluna, tipo, descricao from dicionario
 | `orientacoes` | par orientador–orientando |
 | `colecoes`, `colecoes_por_ano` | coleção (PPG ou curso de TCC) e sua série anual |
 | `palavras_chave`, `macrotemas` | termo e macrotema, com obras, anos, coleções |
+| `iniciacao_cientifica_e_eventos` | trabalho de iniciação científica ou de evento, **conjunto à parte** das outras views |
+| `iniciacao_cientifica_e_eventos_pessoas` | pessoa de cada um desses trabalhos, com papel e sem unificação de grafias |
 | `rede` | métrica de rede por escopo (`acervo` ou `colecao`) |
 | `dicionario` | coluna de cada view, com tipo e descrição |
 

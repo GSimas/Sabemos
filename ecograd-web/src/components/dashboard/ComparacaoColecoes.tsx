@@ -3,6 +3,7 @@ import { useId, useMemo } from 'react';
 import { Tabela } from '@/components/ui/primitives';
 import { useSessionField } from '@/hooks/useSessionField';
 import { compararColecoes, intervaloComum } from '@/lib/resultados';
+import { ehColecaoExtra } from '@/lib/entities';
 import type { Documento } from '@/types';
 /**
  * Tipos de trabalho, nomes distintos e repetições de link de cada coleção, no
@@ -27,10 +28,10 @@ export function ComparacaoColecoes({ docs, nomes, tcc, ppg }: { docs: readonly D
     <div className="block max-w-xl space-y-1 text-sm"><label htmlFor={id}>Período da comparação</label><Select id={id} valor={usarComum ? 'comum' : 'integral'} onChange={setModo} opcoes={[{ valor: 'integral', rotulo: 'Todo o período de cada coleção' }, { valor: 'comum', rotulo: comum ? `Janela comum: ${comum[0]}–${comum[1]}` : 'Janela comum indisponível', desabilitada: !comum }]} /></div>
     <p className="text-xs text-slate-400">{usarComum ? 'A janela comum é a interseção dos intervalos observados, não a garantia de registros em todos os anos. Registros sem ano ficam fora desta comparação.' : 'Os volumes podem cobrir períodos diferentes. A janela comum exige ao menos um ano informado em cada coleção e intervalos sobrepostos.'} Este filtro muda somente a comparação; busca, dossiês e cálculos continuam usando toda a análise.</p>
     <Tabela titulo="Comparação de coleções" linhas={linhas}
-      contexto={{periodoComparacao:usarComum?comum:'Integral', catalogos:{ppg,tcc}}}
+      contexto={{periodoComparacao:usarComum?comum:'Integral', catalogos:{ppg,tcc:tcc.filter((n)=>!ehColecaoExtra(n)),iniciacaoCientificaEEventos:tcc.filter(ehColecaoExtra)}}}
       descricao="Registros incluídos e preenchimento dos metadados, em números absolutos. Percentuais usam os registros incluídos de cada coleção. Ordenar não é classificar qualidade."
       colunas={[
-        {chave:'nome',rotulo:'Coleção e catálogo',render:(c)=><><span className="block">{c.nome || 'Origem não informada'}</span><span className="block text-xs">{tcc.includes(c.nome)?ppg.includes(c.nome)?'Nome presente nos dois catálogos; origem por registro não distinguida':'TCCs (graduação/especialização)':ppg.includes(c.nome)?'Pós-graduação':'Catálogo não identificado'}</span></>},
+        {chave:'nome',rotulo:'Coleção e catálogo',render:(c)=><><span className="block">{c.nome || 'Origem não informada'}</span><span className="block text-xs">{ehColecaoExtra(c.nome)?'Iniciação científica e eventos':tcc.includes(c.nome)?ppg.includes(c.nome)?'Nome presente nos dois catálogos; origem por registro não distinguida':'TCCs (graduação/especialização)':ppg.includes(c.nome)?'Pós-graduação':'Catálogo não identificado'}</span></>},
         {chave:'total',rotulo:'Registros incluídos (n)'},{chave:'totalOriginal',rotulo:'Registros carregados (n)'},
         {chave:'inicio',rotulo:'Primeiro ano',render:(c)=>c.inicio??'Não informado'}, {chave:'fim',rotulo:'Último ano',render:(c)=>c.fim??'Não informado'},
         {chave:'anos',rotulo:'Anos com registros (n)'}, {chave:'semAnoOriginal',rotulo:'Registros sem ano (n)'},

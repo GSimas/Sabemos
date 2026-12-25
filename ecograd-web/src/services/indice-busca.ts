@@ -114,9 +114,9 @@ export async function completarIndiceDeBusca(signal?: AbortSignal): Promise<true
 export async function buscarNoIndice(consulta: string, limite = 50, signal?: AbortSignal): Promise<AchadosBusca> {
   if (obterWorker()) {
     const r = await pedir({ tipo: 'buscar', consulta, limite, remoto: configBuscaRemota() }, signal);
-    return r.tipo === 'achados' ? { itens: r.itens, completo: r.completo, origem: r.origem } : { itens: [], completo: true, origem: 'local' };
+    return r.tipo === 'achados' ? { itens: r.itens, completo: r.completo, origem: r.origem, extras: r.extras } : { itens: [], completo: true, origem: 'local', extras: [] };
   }
-  return { itens: buscarNoAcervo(await preparadaLocal(signal), consulta, limite), completo: true, origem: 'local' };
+  return { itens: buscarNoAcervo(await preparadaLocal(signal), consulta, limite), completo: true, origem: 'local', extras: [] };
 }
 
 /** O índice inteiro, para quem o consulta de forma síncrona. Mesma forma de `lib/busca-global`. */

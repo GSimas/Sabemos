@@ -49,7 +49,7 @@ export interface Documento {
 }
 
 /** Nível acadêmico canônico — `_normalizar_nivel` (backend.py:1743). */
-export type NivelCanonico = 'Teses' | 'Dissertações' | 'TCC' | 'Outros';
+export type NivelCanonico = 'Teses' | 'Dissertações' | 'TCC' | 'Iniciação Científica' | 'Trabalhos em Evento' | 'Outros';
 
 /** Categorias de nó do multigrafo global. */
 export type TipoNo =

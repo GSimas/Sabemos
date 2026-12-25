@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LIMITE_PEDIDO_CORTESIA } from '../src/lib/ia-contexto';
-import { MAX_CATALOGO, MAX_RESUMOS_CORTESIA, promptConsultor, selecionarCatalogo, selecionarDocentes, selecionarResumos, type DossieConsultor, type ItemCatalogo } from '../src/lib/consultor-prompt';
+import { citadosNaConversa, MAX_CATALOGO, MAX_RESUMOS_CORTESIA, promptConsultor, selecionarCatalogo, selecionarDocentes, selecionarResumos, type DossieConsultor, type ItemCatalogo } from '../src/lib/consultor-prompt';
 
 const item = (i: number, extra: Partial<ItemCatalogo> = {}): ItemCatalogo => ({
   titulo: `Trabalho ${i}`, autores: [`Autor ${i}`], orientador: `Orientador ${i}`,
@@ -94,10 +94,35 @@ test('cortesia: recorte grande com conversa cheia cabe no teto, e quem cede são
     docentes: Array.from({ length: 300 }, (_, i) => ({ nome: `Docente ${i}`, total: i, temas })),
     catalogo: catalogo.map((c) => ({ ...c, titulo: `${c.titulo} ${'com título longo '.repeat(12)}`, resumo: `${c.titulo} ${'texto '.repeat(300)}` })),
   };
-  const conversa = 38000;
-  const cheio = promptConsultor(dossie, 'governança', 3, true, conversa);
-  assert.ok(cheio.length + conversa <= LIMITE_PEDIDO_CORTESIA, `pedido com ${cheio.length + conversa}`);
+  const conversa = (n: number) => [{ role: 'user', content: 'x'.repeat(n) }];
+  const cheio = promptConsultor(dossie, 'governança', 3, true, conversa(38000));
+  assert.ok(cheio.length + 38000 <= LIMITE_PEDIDO_CORTESIA, `pedido com ${cheio.length + 38000}`);
   assert.ok(cheio.length < promptConsultor(dossie, 'governança', 3, true).length, 'conversa longa deixa menos resumos');
-  assert.match(promptConsultor(dossie, 'governança', 3, true, 60000), /Nenhum resumo coube/);
+  assert.match(promptConsultor(dossie, 'governança', 3, true, conversa(60000)), /Nenhum resumo coube/);
   assert.match(promptConsultor(dossie, 'quem orienta contabilidade?', 0, true), /temas: Contabilidade, .* e mais 33/);
+});
+
+const conversaSobreSaude = [
+  { role: 'user', content: 'quais trabalhos tratam de governança de dados na saúde?' },
+  { role: 'assistant', content: 'Um só: [Governança de dados](https://exemplo/901).' },
+];
+const seguir = (pergunta: string) => selecionarCatalogo(catalogo, pergunta, MAX_CATALOGO, [...conversaSobreSaude, { role: 'user', content: pergunta }]).itens.map((i) => i.titulo);
+
+test('continuação sem assunto próprio: o trabalho citado vem primeiro, depois o assunto anterior', () => {
+  for (const p of ['e os métodos deles?', 'Quais foram as conclusões?', 'explique melhor', 'compare os dois primeiros', 'algum desses trata de governança?']) {
+    assert.deepEqual(seguir(p).slice(0, 2), ['Governança de dados na saúde', 'Cidades inteligentes e governança'], p);
+  }
+});
+
+test('pergunta com assunto novo: ele vem primeiro, e o citado fica antes do que casa só em parte', () => {
+  assert.deepEqual(seguir('agora quero trabalhos sobre governança de cidades').slice(0, 2), ['Cidades inteligentes e governança', 'Governança de dados na saúde']);
+  assert.deepEqual(seguir('quero algo de cidades com drones').slice(0, 2), ['Governança de dados na saúde', 'Cidades inteligentes e governança']);
+  assert.deepEqual(seguir('e sobre cidades inteligentes?').slice(0, 2), ['Cidades inteligentes e governança', 'Governança de dados na saúde']);
+});
+
+test('citados: por link inteiro ou título, na ordem do texto, pulando resposta que não cita nada', () => {
+  const nomes = (conversa: Array<{ role: string; content: string }>) => citadosNaConversa(catalogo, conversa).map((i) => i.titulo);
+  assert.deepEqual(nomes([...conversaSobreSaude, { role: 'assistant', content: 'Não tenho o texto integral.' }]), ['Governança de dados na saúde']);
+  assert.deepEqual(nomes([{ role: 'assistant', content: 'Veja https://exemplo/90. E CIDADES INTELIGENTES E GOVERNANCA, e https://exemplo/9011' }]), ['Trabalho 90', 'Cidades inteligentes e governança']);
+  assert.deepEqual(nomes([{ role: 'user', content: 'https://exemplo/901' }]), [], 'só as respostas contam');
 });
