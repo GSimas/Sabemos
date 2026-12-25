@@ -21,6 +21,7 @@
 import type { Context } from '@netlify/functions';
 import { erro, json } from './lib/gemini';
 import { origemAceita } from './lib/origem';
+import { LIMITE_PEDIDO_CORTESIA } from '../../src/lib/ia-contexto';
 import { PERSONA_UFSCAO } from '../../src/lib/guardrails';
 import {
   CHAMADAS_POR_PERGUNTA, CHAVE_GLOBAL, PERGUNTAS_POR_IP,
@@ -46,7 +47,7 @@ const TEMPO_LIMITE = 10 * 60 * 1000;
  * obras da amostra com trecho. Quem barra aprofundar é a lista de etapas, não este
  * número: aqui ele é só o limite de payload.
  */
-const MAX_CARACTERES = 70000;
+const MAX_CARACTERES = LIMITE_PEDIDO_CORTESIA;
 
 /** Abertura de `promptPlanejamento`. Copiada, e `ia-cortesia.test.ts` monta o prompt real e confere. */
 const ABERTURA_PLANEJAMENTO = 'Você planeja como responder perguntas sobre o acervo do Sabemos';

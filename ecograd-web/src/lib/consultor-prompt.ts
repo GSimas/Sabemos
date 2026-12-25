@@ -7,10 +7,11 @@
  */
 import { REGRA_HABILIDADES } from './ufscao-habilidades';
 import { PERSONA_UFSCAO, REGRA_MARCAS, REGRAS_DE_SEGURANCA, cercarDadosDoAcervo } from './guardrails';
+import { LIMITE_PEDIDO_CORTESIA } from './ia-contexto';
 import { chaveBusca, termosBusca } from './utils';
 
 export interface DocenteResumo { nome: string; total: number; temas: string[] }
-export interface ItemCatalogo { titulo: string; autores: string[]; orientador: string; macrotema: string; conceitos: string[]; url?: string; ano?: number | null; nivel?: string }
+export interface ItemCatalogo { titulo: string; autores: string[]; orientador: string; macrotema: string; conceitos: string[]; url?: string; ano?: number | null; nivel?: string; /** Só quando há o que ler (`resumoUtilizavel`). */ resumo?: string }
 /** Contagens sobre TODOS os registros do recorte: sem elas, um gráfico sairia da amostra de títulos. */
 export interface ContagensDoRecorte {
   /** Ano → registros por tipo de trabalho. */
@@ -46,10 +47,22 @@ export const MAX_CATALOGO = 120;
 /** Na cortesia quem paga é o projeto, e o pedido inteiro tem teto: um recorte grande não passava. */
 export const MAX_CATALOGO_CORTESIA = 40;
 export const MAX_DOCENTES = 40;
+/** Na cortesia vão menos orientadores e menos temas de cada um: sem corte, só eles passavam de 30 mil caracteres. */
+export const MAX_DOCENTES_CORTESIA = 15;
+const MAX_TEMAS_CORTESIA = 8;
+/**
+ * Caracteres de resumo por pergunta: uns 7 resumos na cortesia e uns 15 com chave própria. Na cortesia eles
+ * ficam só com o que sobra do teto do pedido, depois do resto do prompt e da conversa.
+ */
+export const MAX_RESUMOS = 28000;
+export const MAX_RESUMOS_CORTESIA = 12000;
+/** O mesmo corte de `resumos_das_obras`, no índice. */
+const MAX_RESUMO = 3000;
 /** Termos curtos e palavras de ligação casariam com tudo. */
-const VAZIAS = new Set(['para', 'como', 'quais', 'quem', 'sobre', 'entre', 'mais', 'pode', 'essa', 'esse', 'isso', 'meu', 'minha', 'qual', 'onde', 'quando', 'porque', 'ainda', 'tambem', 'todos', 'toda', 'todas', 'trabalho', 'trabalhos', 'tese', 'teses', 'dissertacao', 'dissertacoes', 'professor', 'professores', 'orientador', 'orientadores', 'pesquisa', 'pesquisar', 'area', 'tema', 'temas']);
+const VAZIAS = new Set(['para', 'como', 'quais', 'quem', 'sobre', 'entre', 'mais', 'pode', 'essa', 'esse', 'isso', 'meu', 'minha', 'qual', 'onde', 'quando', 'porque', 'ainda', 'tambem', 'todos', 'toda', 'todas', 'trabalho', 'trabalhos', 'tese', 'teses', 'dissertacao', 'dissertacoes', 'professor', 'professores', 'orientador', 'orientadores', 'pesquisa', 'pesquisas', 'pesquisar', 'faca', 'resumo', 'resumos', 'achados', 'resultados', 'area', 'tema', 'temas']);
 
-const termosDaPergunta = (pergunta: string) => termosBusca(pergunta).filter((t) => t.length >= 4 && !VAZIAS.has(t));
+/** Sem a pontuação: "juvenal?" não casaria com nada, e a última palavra costuma ser o assunto. */
+const termosDaPergunta = (pergunta: string) => termosBusca(pergunta.replace(/[^\p{L}\p{N}-]+/gu, ' ')).filter((t) => t.length >= 4 && !VAZIAS.has(t));
 
 /** Quantos termos da pergunta aparecem no item. */
 const pontuar = (texto: string, termos: readonly string[]) => {
@@ -95,7 +108,28 @@ export function selecionarDocentes(docentes: readonly DocenteResumo[], pergunta:
   return [...casam, ...resto].slice(0, limite);
 }
 
-function montarDossie(d: DossieConsultor, pergunta: string, maxCatalogo: number): string {
+/**
+ * Os resumos que vão junto, na ordem da seleção: os que casam com a pergunta primeiro. A mesma obra em duas
+ * coleções entra uma vez.
+ * ponytail: a seleção casa com os metadados, não com o texto do resumo; se fizer falta, buscar no worker.
+ */
+export function selecionarResumos(itens: readonly ItemCatalogo[], teto = MAX_RESUMOS): Array<{ titulo: string; resumo: string }> {
+  const saida: Array<{ titulo: string; resumo: string }> = [];
+  const vistos = new Set<string>();
+  let resto = teto;
+  for (const { titulo, resumo } of itens) {
+    if (!resumo || vistos.has(resumo)) continue;
+    const texto = resumo.length > MAX_RESUMO ? `${resumo.slice(0, MAX_RESUMO)} [resumo cortado aqui por tamanho]` : resumo;
+    const tamanho = texto.length + titulo.length + 20;
+    if (tamanho > resto) break;
+    vistos.add(resumo);
+    saida.push({ titulo, resumo: texto.replace(/\s+/g, ' ') });
+    resto -= tamanho;
+  }
+  return saida;
+}
+
+function montarDossie(d: DossieConsultor, pergunta: string, cortesia: boolean, ocupado: number): string {
   let ctx = `=== DOSSIÊ INSTITUCIONAL: ${d.nomePrograma.toUpperCase()} ===\n`;
   ctx += `Registros na seleção local: ${d.totalDocumentos}\n`;
   ctx += `Perfis agregados de orientadores fornecidos: ${d.docentes.length} (zero significa ausência desses perfis no contexto, não ausência de orientadores ou vínculo ativo)\n\n`;
@@ -114,13 +148,17 @@ function montarDossie(d: DossieConsultor, pergunta: string, maxCatalogo: number)
     ctx += cercarDadosDoAcervo(`Por macrotema: ${pares(d.contagens.porMacrotema)}\nPalavras-chave mais frequentes: ${pares(d.contagens.porPalavra)}`) + '\n\n';
   }
 
-  const docentes = selecionarDocentes(d.docentes, pergunta);
+  const termos = termosDaPergunta(pergunta);
+  const docentes = selecionarDocentes(d.docentes, pergunta, cortesia ? MAX_DOCENTES_CORTESIA : MAX_DOCENTES);
   ctx += `--- PERFIL DE ORIENTAÇÃO (${docentes.length} de ${d.docentes.length} orientadores, escolhidos pela pergunta atual) ---\n`;
   for (const doc of docentes) {
-    ctx += `- ${doc.nome} | ${doc.total} orientações | temas: ${doc.temas.join(', ')}\n`;
+    // Os temas que casam primeiro: é por eles que o orientador foi escolhido.
+    const temas = cortesia ? [...doc.temas].sort((a, b) => pontuar(b, termos) - pontuar(a, termos)).slice(0, MAX_TEMAS_CORTESIA) : doc.temas;
+    const fora = doc.temas.length - temas.length;
+    ctx += `- ${doc.nome} | ${doc.total} orientações | temas: ${temas.join(', ')}${fora ? ` e mais ${fora}` : ''}\n`;
   }
 
-  const { itens, relevantes, total } = selecionarCatalogo(d.catalogo, pergunta, maxCatalogo);
+  const { itens, relevantes, total } = selecionarCatalogo(d.catalogo, pergunta, cortesia ? MAX_CATALOGO_CORTESIA : MAX_CATALOGO);
   ctx += `\n--- TRABALHOS (${itens.length} de ${total} registros do recorte carregado) ---\n`;
   ctx += relevantes > 0
     ? `Os ${Math.min(relevantes, itens.length)} primeiros casam com a pergunta atual (de ${relevantes} que casam no recorte); os demais são amostra espaçada do restante. Não conclua que um trabalho ausente não existe: a lista é seleção, não a base inteira.\n`
@@ -134,11 +172,22 @@ function montarDossie(d: DossieConsultor, pergunta: string, maxCatalogo: number)
   // em modelo de linguagem: entram cercados, como dado.
   ctx += cercarDadosDoAcervo(linhas.join('\n'));
 
+  // 500 de folga: o cabeçalho desta seção e as marcas da cerca.
+  const sobra = LIMITE_PEDIDO_CORTESIA - ocupado - ctx.length - 500;
+  const resumos = selecionarResumos(itens, cortesia ? Math.min(MAX_RESUMOS_CORTESIA, sobra) : MAX_RESUMOS);
+  ctx += `\n\n--- RESUMOS (${resumos.length} dos ${itens.length} trabalhos listados acima, na mesma ordem) ---\n`;
+  ctx += resumos.length
+    ? cercarDadosDoAcervo(resumos.map((r) => `T: ${r.titulo}\nResumo: ${r.resumo}`).join('\n\n'))
+    : itens.some((i) => i.resumo)
+      ? 'Nenhum resumo coube neste pedido: a conversa e o recorte ocuparam o espaço. Se a pergunta depende deles, diga isso e sugira limpar a conversa ou carregar menos coleções.'
+      : 'Nenhum dos trabalhos listados tem resumo utilizável no acervo.';
+
   return ctx;
 }
 
-export function promptConsultor(d: DossieConsultor, pergunta = '', turnosHerdados = 0, maxCatalogo = MAX_CATALOGO): string {
-  return `
+/** `conversa`: caracteres das mensagens que vão junto, para o pedido da cortesia caber no teto. */
+export function promptConsultor(d: DossieConsultor, pergunta = '', turnosHerdados = 0, cortesia = false, conversa = 0): string {
+  const regras = `
 ${PERSONA_UFSCAO}
 
 Nesta tela você é também analista de inteligência de redes, sobre o(s) programa(s) carregado(s): ${d.nomePrograma}. A decisão final é sempre de quem pergunta.
@@ -146,7 +195,7 @@ Nesta tela você é também analista de inteligência de redes, sobre o(s) progr
 ${REGRAS_DE_SEGURANCA}
 
 O QUE VOCÊ RECEBEU
-Um contexto parcial: contagens do recorte inteiro, uma seleção de trabalhos e de orientadores, e estatísticas de rede. Número sobre o recorte sai das CONTAGENS e dos perfis; nunca conte a lista de trabalhos para dar um total. O catálogo pode conter TCCs. Não recebeu resumos nem texto integral. Não afirme cobertura completa nem qualidade científica a partir de centralidade. Jamais interprete zero perfis agregados como nenhum docente ativo identificado.
+Um contexto parcial: contagens do recorte inteiro, uma seleção de trabalhos e de orientadores, e estatísticas de rede. Número sobre o recorte sai das CONTAGENS e dos perfis; nunca conte a lista de trabalhos para dar um total. O catálogo pode conter TCCs. Você recebeu o resumo de parte dos trabalhos, na seção RESUMOS, e nunca o texto integral. Perguntas sobre objetivo, método, resultados ou achados se respondem por esses resumos: atribua cada afirmação ao trabalho e diga que ela vem do resumo. Se o resumo não traz o resultado, diga isso. De trabalho listado sem resumo você só tem os metadados: não deduza o conteúdo pelo título. Não afirme cobertura completa nem qualidade científica a partir de centralidade. Jamais interprete zero perfis agregados como nenhum docente ativo identificado.
 
 SUA MISSÃO:
 1. Auxiliar futuros mestrandos e doutorandos a refinarem suas propostas de pesquisa.
@@ -164,12 +213,12 @@ ${REGRA_HABILIDADES}
 
 ${turnosHerdados > 0 ? `
 CONVERSA HERDADA DA TELA INICIAL:
-As primeiras ${turnosHerdados} trocas desta conversa vieram da tela inicial e foram respondidas sobre o ACERVO INTEIRO da UFSC, por um índice com o texto dos resumos. O dossiê abaixo é outro recorte: só as coleções que estão carregadas agora, e sem resumo.
+As primeiras ${turnosHerdados} trocas desta conversa vieram da tela inicial e foram respondidas sobre o ACERVO INTEIRO da UFSC, por um índice com o texto dos resumos. O dossiê abaixo é outro recorte: só as coleções que estão carregadas agora, com o resumo de parte dos trabalhos.
 - Use essas trocas para entender o assunto e resolver o que a pergunta atual retoma (\"e depois de 2020?\", \"e esse orientador?\").
 - Não as trate como fonte: não repita os números delas nem reaproveite as citações [n], que se referiam a outra lista de obras.
 - Trabalho citado lá pode não estar no dossiê daqui. Se a resposta depende dele, diga que ele veio da conversa sobre o acervo inteiro e não está no recorte carregado.
 ` : ''}
 DOSSIÊ DE CONHECIMENTO (BASE DE DADOS):
-${montarDossie(d, pergunta, maxCatalogo)}
 `;
+  return `${regras}${montarDossie(d, pergunta, cortesia, regras.length + conversa)}\n`;
 }

@@ -3,6 +3,8 @@ export const LIMITE_MENSAGEM=8000;
 /** Cabe uma resposta longa inteira mais a conversa em volta dela (cerca de 30 mil tokens). */
 export const LIMITE_HISTORICO=120000;
 export const LIMITE_HISTORICO_CORTESIA=24000;
+/** Teto do pedido inteiro na cortesia, prompt mais conversa: `ia-cortesia.ts` recusa acima disto. */
+export const LIMITE_PEDIDO_CORTESIA=70000;
 export const MAX_MENSAGENS=40;
 export function historicoEnviado(mensagens:readonly ChatMessage[],limite=LIMITE_HISTORICO) {
   const saida:ChatMessage[]=[];let resto=limite,i=mensagens.length-1;

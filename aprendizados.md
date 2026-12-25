@@ -1737,9 +1737,8 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   depois o que não for só inglês, depois o mais longo. O idioma sai da mesma lista de `detectarIdioma`.
 - **O português descartado não estava guardado aqui.** `--rebuscar-resumos` lista as coleções no OAI (2 min, 100 itens por
   pedido) e grava um lote que só troca o campo `resumo`: 7.664 itens, 8.331 registros. Outros 217 itens só têm inglês na fonte.
-- **O site e o MCP só mudam depois de recarregar o índice** com este lote (`carregar` e `embeddings --incremental`). Em aberto.
-- **A coleta semanal roda da `main`:** até a regra nova chegar lá, cada lote traz resumos em inglês de novo. Depois do merge,
-  rodar `--rebuscar-resumos` outra vez; sem nada a trocar, ele não grava lote.
+- **No ar desde 24/12** (PR #45 e recarga do índice, 7.656 vetores refeitos). Conferidas em produção, pelo `/mcp`, as 7.658 obras
+  do lote: nenhuma em inglês. A coleta semanal da `main` já usa a regra nova.
 - `indice-derivar.mjs` e `indice-embeddings.mjs` ainda escolhem o resumo mais longo entre registros da mesma obra. Conferido: com
   o lote, nenhuma obra fica em inglês por isso.
 - **Lição:** "o mais longo" separa o resumo da nota de catalogação, mas não escolhe idioma.
@@ -1749,8 +1748,6 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 
 - As oito ferramentas responderam contra o índice real, e as recusas (lote, JSON inválido, corpo acima de 64 KB, `DELETE` em
   SQL) funcionaram. O 429 não foi exercitado.
-- **`pessoa` não tem teto útil:** "silva" devolve 1.000 linhas e 276 mil caracteres, demais para o contexto de um modelo. O corte
-  nas 1.000 não é avisado na resposta. Em aberto.
 
 ## 2026-12-24 · Chaves de IA no Worker
 
@@ -1759,3 +1756,29 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - **Decisão: o Gemini fica só na busca por significado.** A DeepSeek não tem API de embeddings (referência lida nesta data), e o
   vetor da pergunta precisa ser do mesmo modelo dos vetores do índice, o `gemini-embedding-2`. O texto do projeto é todo DeepSeek.
 - `CORTESIA_SAL` segue sem gravar: a cota por IP usa o sal padrão, que está no código. Gravá-lo zera as cotas já contadas. Em aberto.
+
+## 2026-12-24 · Dois cortes do MCP (pacote 0.4.0)
+
+- **`resumos_das_obras` prometia o resumo completo e cortava em 3.000 caracteres** (`left(d.resumo, 3000)`, no `schema.sql`),
+  em 1.017 das 7.658 obras conferidas. O corte fica no banco, porque o "Aprofundar" paga por token; o MCP busca na tabela
+  `documento`, que é de leitura pública, o texto do que veio cortado. O id é um título e vai na URL: 20 por pedido, com aspas
+  e barra escapadas.
+- **`pessoa` devolvia 1.000 linhas para "silva"** (276 mil caracteres), corte do PostgREST e sem aviso. Agora são 50, até 200 com
+  `limite`, e `lista_cortada` com aviso quando há mais. A resposta deixou de ser uma lista e virou objeto com `pessoas`.
+- O `/mcp` do site muda com o deploy; quem usa `npx sabemos-mcp` só recebe com a publicação da 0.4.0 no npm. Em aberto.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · UFSCão sem resumos quando há recorte carregado
+
+- **O UFSCão tem duas conversas, e só a sem coleção lia resumos.** Com recorte carregado, `promptConsultor` mandava só metadados
+  e dizia ao modelo que ele "não recebeu resumos". Agora vão também os resumos dos primeiros trabalhos da lista, os que mais
+  casam com a pergunta: até 12 mil caracteres na cortesia e 28 mil com chave própria. A pergunta que falhou foi refeita com o
+  `deepseek-flash` e respondida pelos resumos dos 3 trabalhos.
+- **O pedido da cortesia já podia passar do teto de 70 mil caracteres**, por causa dos orientadores, com até 41 temas cada. Na
+  cortesia vão 15 orientadores com 8 temas, e os resumos ficam com o que sobra depois da conversa. Medido nas 261 coleções, com
+  a conversa no limite: nenhuma passa. As 30 maiores juntas, com a conversa no limite, ainda passam (71 mil).
+- **A pontuação grudava no último termo:** "juvenal?" não casava com nada, e a última palavra costuma ser o assunto.
+- Em aberto: a escolha usa só a pergunta atual e só os metadados. "E os métodos deles?" não sabe de quem se fala, e um assunto
+  que aparece apenas no texto do resumo não é achado.
+- **Lição:** medir o prompt inteiro, com orientadores e contagens. A primeira medição, sem eles, dava 24 mil e escondia o estouro.
+- Dependências, tabelas e migrations novas: nenhuma.
