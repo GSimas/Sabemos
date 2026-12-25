@@ -19,6 +19,19 @@ export const MAXIMO_TESES = 2000;
 export interface PessoaCapes { teses: number; nome: string; obras: ObraDaTese[] }
 export interface ProducaoDoOrientador { pessoas: PessoaCapes[] }
 
+/** Uma obra na lista do dossiê, com o nome das pessoas da CAPES que a trouxeram. */
+export type ObraAdicional = ObraDaTese & { pessoas: string[] };
+
+/** As obras de todas as pessoas, cada uma uma vez: dois homônimos podem assinar a mesma. */
+export function obrasAdicionais(pessoas: readonly PessoaCapes[]): ObraAdicional[] {
+  const porId = new Map<string, ObraAdicional>();
+  for (const p of pessoas) for (const o of p.obras) {
+    const vista = porId.get(o.id);
+    if (vista) vista.pessoas.push(p.nome); else porId.set(o.id, { ...o, pessoas: [p.nome] });
+  }
+  return [...porId.values()];
+}
+
 /** As URLs que vão ao banco: sem repetição, em ordem (a chave do cache não muda com a ordem dos docs) e no teto. */
 export const urlsDasTeses = (urls: readonly string[]) => [...new Set(urls.filter(Boolean))].sort().slice(0, MAXIMO_TESES);
 

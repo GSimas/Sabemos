@@ -16,7 +16,7 @@ import { markdownParaHtml } from '@/lib/markdown';
 import { dicionarioDeItens, realcarMencoes, type Mencao } from '@/lib/mencoes';
 import {
   CHAVE_CONVERSA_ACERVO, TURNOS_HERDADOS, citacoesInvalidas, fontesDaAmostra, realcarCitacoes,
-  type Fonte, type Panorama,
+  type Fonte, type Panorama, type PanoramaExtras,
 } from '@/lib/ufscao-acervo';
 import { abrirEscolhaDoAcervo, buscarNaApresentacao } from '@/services/abrir-item';
 import { Expander, Progresso } from '@/components/ui/primitives';
@@ -33,6 +33,7 @@ export interface RespostaRenderizavel {
   pergunta: string;
   texto: string;
   panorama: Panorama | null;
+  extras?: PanoramaExtras | null;
   dados: { linhas: Record<string, unknown>[] } | null;
 }
 
@@ -46,7 +47,7 @@ export function itensDaResposta(r: RespostaRenderizavel): Mencao[] {
   const item = (tipo: TipoBusca) => (nome: unknown) => { if (typeof nome === 'string' && nome.trim()) itens.push({ tipo, nome }); };
   const pessoa = (nome: unknown) => { if (typeof nome === 'string' && nome.includes(',')) itens.push({ tipo: 'Pessoa', nome }); };
   for (const [nome] of r.panorama?.principais_orientadores ?? []) pessoa(nome);
-  for (const o of r.panorama?.amostra ?? []) {
+  for (const o of [...(r.panorama?.amostra ?? []), ...(r.extras?.amostra ?? [])]) {
     item('Documento')(o.titulo);
     (o.autores ?? []).forEach(pessoa);
     (o.orientador ?? '').split('; ').forEach(pessoa);
@@ -71,8 +72,8 @@ export function itensDaResposta(r: RespostaRenderizavel): Mencao[] {
  * da busca da tela inicial. Fora dos títulos, a comparação tolera acento e
  * caixa: o modelo escreve "Da Silva" onde o acervo guarda "da Silva".
  */
-export function abrirNoMotor(indice: IndiceBusca | undefined, tipo: TipoBusca, nome: string, url?: string | null) {
-  const itens: ResultadoBusca[] = !indice ? []
+export function abrirNoMotor(indice: IndiceBusca | undefined, tipo: TipoBusca, nome: string, url?: string | null, daFonte?: ResultadoBusca) {
+  const itens: ResultadoBusca[] = daFonte ? [daFonte] : !indice ? []
     : tipo === 'Documento' ? [itemDoAcervo(indice, 'Documento', nome)].filter((i): i is ResultadoBusca => !!i)
     : itensDaEntidade(indice, tipo, nome).slice(0, tipo === 'Pessoa' || (PAPEIS_PESSOA as readonly string[]).includes(tipo) ? 1 : undefined).map((i) => itemInteiro(indice, i));
   if (itens.length) {
@@ -86,6 +87,13 @@ export function abrirNoMotor(indice: IndiceBusca | undefined, tipo: TipoBusca, n
   else buscarNaApresentacao(nome);
   return { carregando: false, colecoes: 0, omitidas: 0 };
 }
+
+/**
+ * Abre a obra de uma citação. A iniciação científica e os eventos não estão no catálogo principal, e nem precisam:
+ * a fonte já traz a coleção, que é o que falta para carregar a obra.
+ */
+const abrirFonte = (indice: IndiceBusca | undefined, f: Fonte) => abrirNoMotor(indice, 'Documento', f.titulo, f.url,
+  f.documentoId.startsWith('extra:') ? { nome: f.titulo, tipo: 'Documento', registros: 1, colecoes: [{ nome: f.colecao, catalogo: 'extra' }] } : undefined);
 
 /**
  * Clique num nome da resposta. `Termo` é o que o modelo marcou sem que o
@@ -137,8 +145,10 @@ export function CorpoDaResposta({ resposta: r, fontes, indice }: {
     const alvo = (e.target as HTMLElement).closest<HTMLElement>('[data-fonte],[data-mencao]');
     if (!alvo) return;
     const { fonte, mencao, nome } = alvo.dataset;
-    if (fonte) { const f = fontes.find((x) => x.numero === Number(fonte)); if (f) abrirNoMotor(indice, 'Documento', f.titulo, f.url); }
-    else if (mencao && nome) abrirMencao(indice, mencao, nome, mencao === 'Documento' ? fontes.find((f) => f.titulo === nome)?.url : undefined);
+    if (fonte) { const f = fontes.find((x) => x.numero === Number(fonte)); if (f) abrirFonte(indice, f); return; }
+    if (!mencao || !nome) return;
+    const citada = mencao === 'Documento' ? fontes.find((f) => f.titulo === nome) : undefined;
+    if (citada) abrirFonte(indice, citada); else abrirMencao(indice, mencao, nome);
   };
 
   return <>
@@ -158,16 +168,16 @@ export function FontesDaResposta({ fontes, total, rotulo, indice }: {
   return <details className="mt-3 text-xs">
     <summary className="cursor-pointer text-slate-300">{rotulo} ({fontes.length}{total ? ` de ${total.toLocaleString('pt-BR')} obras encontradas` : ''})</summary>
     <ol className="mt-2 space-y-1">
-      {fontes.map((f) => <li key={f.numero} className="flex gap-1">
-        <button type="button" className="text-left text-eco-accent underline" onClick={() => abrirNoMotor(indice, 'Documento', f.titulo, f.url)}>[{f.numero}] {f.titulo}</button>
-        <span className="shrink-0 text-slate-400">· {f.ano ?? 'sem ano'} · {f.colecao}{f.origem === 'significado' ? ' · achada por significado' : ''}</span>
-        {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Fonte original, em nova aba">↗<span className="sr-only"> (abre a fonte original)</span></a>}
+      {fontes.map((f) => <li key={f.numero}>
+        <button type="button" className="text-left text-eco-accent underline" onClick={() => abrirFonte(indice, f)}>[{f.numero}] {f.titulo}</button>
+        {' '}<span className="text-slate-400">· {f.ano ?? 'sem ano'} · {f.colecao}{f.origem === 'significado' ? ' · achada por significado' : ''}</span>
+        {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer" className="ml-1" title="Fonte original, em nova aba">↗<span className="sr-only"> (abre a fonte original)</span></a>}
       </li>)}
     </ol>
   </details>;
 }
 
-export const fontesDaResposta = (r: RespostaRenderizavel) => fontesDaAmostra(r.panorama);
+export const fontesDaResposta = (r: RespostaRenderizavel) => fontesDaAmostra(r.panorama, r.extras);
 
 /** Guarda o voto na conversa da tela inicial, que as duas telas mostram. */
 const votarNoAcervo = (id: number, voto: Voto) => useSabemosStore.setState((s) => ({

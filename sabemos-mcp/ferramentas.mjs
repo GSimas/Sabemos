@@ -7,7 +7,7 @@
  * `sabemos-mcp/node_modules`, que lá não existe.
  */
 import {
-  panoramaTematico, obrasDoTema, resumosDasObras, consultar, dicionario, contarAcervo, pessoaNoIndice, serieAnual,
+  panoramaTematico, panoramaExtras, obrasDoTema, resumosDasObras, consultar, dicionario, contarAcervo, pessoaNoIndice, serieAnual,
 } from './indice.mjs';
 
 /** Nada aqui grava: o cliente pode chamar sem pedir confirmação a cada vez. */
@@ -15,7 +15,7 @@ const SOMENTE_LEITURA = { readOnlyHint: true, destructiveHint: false, idempotent
 
 /** Um servidor novo, com todas as ferramentas, à espera de um transporte. */
 export function criarServidor({ McpServer, z }) {
-  const servidor = new McpServer({ name: 'sabemos', version: '0.4.0' });
+  const servidor = new McpServer({ name: 'sabemos', version: '0.5.0' });
 
   /** Registra uma ferramenta: JSON na saída, e a falha volta como texto, não como exceção morta. */
   function ferramenta(nome, descricao, esquema, executar) {
@@ -40,12 +40,21 @@ export function criarServidor({ McpServer, z }) {
   };
 
   ferramenta('panorama_tematico',
-    'Panorama exato de um tema no acervo da UFSC: quantas obras casaram, distribuição por ano, coleção, nível e macrotema, '
+    'Panorama exato de um tema nas teses, dissertações e TCCs da UFSC: quantas obras casaram, distribuição por ano, coleção, nível e macrotema, '
     + 'principais orientadores, e uma amostra representativa com título, autoria, link e trecho do resumo. '
     + 'Comece por aqui em qualquer pergunta sobre o que a UFSC produziu sobre um assunto. '
     + 'Os totais são exatos (vêm de SQL); a amostra é recorte, e somá-la dá número errado.',
     { tema: GRUPOS, ...filtros, amostra: z.number().int().min(5).max(30).default(20) },
     ({ tema, amostra, ...f }) => panoramaTematico(tema, { ...f, amostra }));
+
+  ferramenta('iniciacao_cientifica_e_eventos',
+    'Panorama exato de um tema nos trabalhos de iniciação científica e nos publicados em anais de eventos da UFSC: total, '
+    + 'distribuição por tipo, ano e coleção, e uma amostra com título, autoria, orientação, link e trecho do resumo. '
+    + 'É um conjunto À PARTE: nenhuma outra ferramenta de tema, contagem ou pessoa o inclui, e os números daqui nunca se somam '
+    + 'aos de teses, dissertações e TCCs. Os `documento_id` daqui (extra:N) não servem em `resumos_das_obras`. '
+    + 'Para rankings e pessoas, use `consultar_sql` nas views iniciacao_cientifica_e_eventos e iniciacao_cientifica_e_eventos_pessoas.',
+    { tema: GRUPOS, ...filtros, amostra: z.number().int().min(1).max(30).default(10) },
+    ({ tema, amostra, ...f }) => panoramaExtras(tema, { ...f, amostra }));
 
   ferramenta('obras_do_tema',
     'Lista os ids de TODAS as obras do tema, em ordem de aderência, para leitura completa em vez de amostra. '

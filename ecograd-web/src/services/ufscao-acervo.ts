@@ -1,10 +1,10 @@
 import { LOTES_SIMULTANEOS, promptLote, type PlanoAprofundamento } from '@/lib/chat-sintese';
-import { consultarIndice, dicionarioDoIndice, obrasDoTema, panoramaTematico, resumosDasObras } from '@/lib/indice-remoto';
+import { consultarIndice, dicionarioDoIndice, obrasDoTema, panoramaExtras, panoramaTematico, resumosDasObras } from '@/lib/indice-remoto';
 import type { ConfigIA } from '@/lib/provedores-ia';
 import {
   TETO_APROFUNDAR, dicionarioCompacto, lerPlano, obrasLidas, planejarLeituraDoTema, promptCorrecaoSql,
   promptPlanejamento, promptReducaoDoTema, promptResposta,
-  type Aprofundamento, type Dados, type LeituraDoTema, type ObraDoIndice, type ObraLida, type Panorama,
+  type Aprofundamento, type Dados, type LeituraDoTema, type ObraDoIndice, type ObraLida, type Panorama, type PanoramaExtras,
   type Plano, type Turno,
 } from '@/lib/ufscao-acervo';
 import { escreverSintese } from './sintese-acervo';
@@ -62,6 +62,8 @@ export interface RespostaAcervo {
   erroSql: string | null;
   panorama: Panorama | null;
   erroPanorama: string | null;
+  /** O tema na iniciação científica e nos eventos, contado à parte (ADR 008). Ausente se o índice não os tem. */
+  extras?: PanoramaExtras | null;
   texto: string;
   /** Preenchido quando o modelo não devolveu plano legível e a pergunta virou busca de tema. */
   planoImprovisado?: boolean;
@@ -124,12 +126,15 @@ export async function perguntarAoAcervo(
   let panorama: Panorama | null = null;
   let erroPanorama: string | null = null;
   let semSignificado = false;
+  let extras: PanoramaExtras | null = null;
   if (plano.grupos && (plano.tipo === 'tema' || plano.tipo === 'misto')) {
+    const filtros = { colecao: plano.colecao, ano_min: plano.ano_min, ano_max: plano.ano_max };
+    // Conjunto à parte, em paralelo: a falha dele não derruba a resposta, e ela é declarada.
+    const buscaExtras = panoramaExtras(plano.grupos, filtros).catch((): PanoramaExtras => ({ falhou: true, trabalhos: 0, amostra: null }));
     try {
       // Os grupos dão o assunto mesmo em pergunta de seguimento ("e depois de 2020?").
       const vetor = await obterVetor(`${plano.grupos.map((g) => g.join(', ')).join('; ')} — ${pergunta}`, signal);
       semSignificado = !vetor;
-      const filtros = { colecao: plano.colecao, ano_min: plano.ano_min, ano_max: plano.ano_max };
       try {
         panorama = await panoramaTematico(plano.grupos, filtros, vetor);
       } catch (e) {
@@ -142,14 +147,15 @@ export async function perguntarAoAcervo(
     } catch (e) {
       erroPanorama = e instanceof Error ? e.message : String(e);
     }
+    extras = await buscaExtras;
   }
   signal.throwIfAborted();
 
   aoMudarEtapa('escrevendo');
-  const resposta = promptResposta(pergunta, plano, dados, erroSql, panorama, erroPanorama, turnos, indiceAtrasado);
+  const resposta = promptResposta(pergunta, plano, dados, erroSql, panorama, erroPanorama, turnos, indiceAtrasado, extras);
   let modelo: string | undefined;
   const texto = await escreverSintese(config, resposta.sistema, resposta.mensagem, aoEscrever, signal, 'responder', (m) => { modelo = m; });
-  return { id: Date.now(), pergunta, plano, dados, erroSql, panorama, erroPanorama, texto, modelo, planoImprovisado, semSignificado };
+  return { id: Date.now(), pergunta, plano, dados, erroSql, panorama, erroPanorama, extras, texto, modelo, planoImprovisado, semSignificado };
 }
 
 /**

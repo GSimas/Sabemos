@@ -6,7 +6,7 @@ import type { Documento } from '@/types';
 import { ChartColumn, TrendingUp } from 'lucide-react';
 
 const TITULO = 'Produção ao longo dos anos';
-const NIVEIS = ['Teses', 'Dissertações', 'TCC', 'Outros'] as const;
+const NIVEIS = ['Teses', 'Dissertações', 'TCC', 'Outros', 'Iniciação Científica', 'Trabalhos em Evento'] as const;
 const cor = (n: typeof NIVEIS[number]) => TEMA_GRAFICO.paleta[NIVEIS.indexOf(n)];
 
 /**

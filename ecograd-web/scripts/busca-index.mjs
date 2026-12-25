@@ -15,14 +15,14 @@ const ordem = new Intl.Collator('pt-BR').compare;
  * Catálogo leve para a busca da apresentação: só nomes, sem resumos, de todas as
  * coleções. Permite achar um item antes de carregar qualquer coleção.
  *
- * `colecoes[i] = [nome, 'ppg' | 'tcc']`
+ * `colecoes[i] = [nome, 'ppg' | 'tcc' | 'extra']`
  * `itens[i] = [nome, índice em tipos, registros, [coleções, da com mais registros à com menos]]`
  */
-export function indiceBusca(bases) {
+export function indiceBusca(bases, catalogos = ['ppg', 'tcc']) {
   const colecoes = [];
   const indiceColecao = new Map();
   const porItem = new Map(); // `${tipo}\u0000${nome}` → Map<coleção, registros>
-  for (const catalogo of ['ppg', 'tcc']) {
+  for (const catalogo of catalogos) {
     for (const r of lista(bases?.[catalogo])) {
       if (!r || typeof r !== 'object') continue;
       const nomeColecao = bruto(r.programa_origem);
@@ -90,3 +90,9 @@ export function buscaShards(bases) {
   const { nomes, titulos } = partesBusca(bases);
   return { nomes: shard('busca', nomes), titulos: shard('busca-titulos', titulos) };
 }
+
+/**
+ * O catálogo extra num arquivo só dele: iniciação científica e eventos não somam aos registros de ninguém na busca
+ * principal, nem mudam a numeração que o espelho no Supabase reproduz (ADR 008).
+ */
+export const buscaExtraShard = (registros) => shard('busca-extra', indiceBusca({ extra: registros }, ['extra']));

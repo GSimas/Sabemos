@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+import { carregarBaseTCC } from '../src/lib/data-loader';
 import { carregarColecoes, validarManifestoColecoes, type CollectionManifest } from '../src/lib/collection-loader';
 
 function fixture(nome: string, indices: number[], records = indices.map(i => ({ programa_origem: nome, titulo: `Título ${i}` }))) {
@@ -74,5 +75,21 @@ test('cancellation between collections stops the remaining downloads', async () 
   try {
     await assert.rejects(carregarColecoes('ppg', ['Direito', b.descriptor.nome], manifest(), controller.signal), { name: 'AbortError' });
     assert.equal(calls, 1);
+  } finally { globalThis.fetch = original; }
+});
+
+test('the extra catalog loads from the same list as TCC, with its own positions', async () => {
+  const original = fetch;
+  const tcc = fixture('TCC Física', [0, 1]), extra = fixture('Iniciação Científica: Física', [0, 1]);
+  const porPath = new Map([tcc, extra].map(f => [f.descriptor.path, f.compressed]));
+  globalThis.fetch = async url => new Response(new Uint8Array(porPath.get(String(url))!));
+  const m = { ...manifest(), collections: { schema: 1 as const, ppg: [], tcc: [tcc.descriptor], extra: [extra.descriptor] } };
+  try {
+    const docs = await carregarBaseTCC(['TCC Física', 'Iniciação Científica: Física'], undefined, m);
+    assert.deepEqual(docs.map(d => d.programa_origem), ['TCC Física', 'TCC Física', 'Iniciação Científica: Física', 'Iniciação Científica: Física']);
+    assert.ok(validarManifestoColecoes(m));
+    // Manifesto anterior ao catálogo extra continua válido.
+    assert.ok(validarManifestoColecoes(manifest()));
+    await assert.rejects(carregarBaseTCC(['Não existe'], undefined, m));
   } finally { globalThis.fetch = original; }
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aplicarColetas, BATCH_FILE } from '../scripts/collection-batches.mjs';
+import { aplicarColetas, aplicarExtras, BATCH_FILE } from '../scripts/collection-batches.mjs';
 
 const url = (h) => `https://repositorio.ufsc.br/handle/123/${h}`;
 
@@ -21,4 +21,17 @@ test('invalid batches stop the build and batch names sort chronologically', () =
   assert.throws(() => aplicarColetas({ ppg: [], tcc: [] }, [{ schema: 1, ppg: [] }]), /inválido/);
   const nomes = ['2026-09-21T060000Z.json.gz', '2026-09-14T180000Z.json.gz', '2026-09-14T060000Z.json.gz', 'estado.json'];
   assert.deepEqual(nomes.filter((n) => BATCH_FILE.test(n)).sort(), ['2026-09-14T060000Z.json.gz', '2026-09-14T180000Z.json.gz', '2026-09-21T060000Z.json.gz']);
+});
+
+test('extra catalog keeps its own collections, replaces by handle and refuses a record without collection', () => {
+  const lote = (registros, colecoes, removidos = []) => ({ schema: 1, registros, colecoes, removidos });
+  const { registros, entradas } = aplicarExtras([
+    lote([{ url: url(1), titulo: 'velho', programa_origem: 'IC: Química' }, { url: url(2), programa_origem: 'IC: Física' }], { 'IC: Química': ['col_1'], 'IC: Física': ['col_2'] }),
+    lote([{ url: url(1), titulo: 'novo', programa_origem: 'IC: Química' }], { 'IC: Química': ['col_3'] }, ['123/2']),
+  ]);
+  assert.deepEqual(registros.map((r) => r.titulo), ['novo']);
+  assert.deepEqual(entradas, [{ nome: 'IC: Química', tipo: 'extra', setSpecs: ['col_1', 'col_3'] }]);
+  assert.throws(() => aplicarExtras([lote([{ url: url(1), programa_origem: 'X' }], {})]), /sem identificador/);
+  assert.throws(() => aplicarExtras([{ schema: 1, ppg: [], tcc: [] }]), /inválido/);
+  assert.deepEqual(aplicarExtras([]), { registros: [], entradas: [] });
 });

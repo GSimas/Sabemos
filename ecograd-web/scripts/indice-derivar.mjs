@@ -28,7 +28,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync } f
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { identidadeObra, idObra } from './afericao-padroes.mjs';
-import { BATCH_FILE, aplicarColetas } from './collection-batches.mjs';
+import { BATCH_FILE, aplicarColetas, aplicarExtras } from './collection-batches.mjs';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
 const raizApp = resolve(aqui, '..');
@@ -169,6 +169,34 @@ for (const [canonico, id] of pessoas) await fPessoa.escrever(id, canonico);
 for (const [grafia, id] of grafias) await fGrafia.escrever(grafia, id);
 await Promise.all([fPessoa.fim(), fGrafia.fim()]);
 
+// ------------------------------------------- iniciação científica e eventos
+//
+// ADR 008: tabelas próprias (`indice/extras.sql`). Nada daqui entra nas contagens
+// acima nem no carimbo, que descreve as bases de teses, dissertações e TCCs.
+const pastaExtras = join(pastaColetas, 'extra');
+const lotesExtras = existsSync(pastaExtras) ? readdirSync(pastaExtras).filter((n) => BATCH_FILE.test(n)).sort() : [];
+const extras = aplicarExtras(lotesExtras.map((n) => ler(join('coletas', 'extra', n)).docs)).registros.filter((d) => String(d.titulo ?? '').trim());
+const fExtra = escritor('trabalho_extra.csv');
+const fExtraPessoa = escritor('trabalho_extra_pessoa.csv');
+for (const [i, d] of extras.entries()) {
+  const id = i + 1;
+  const ano = Number.parseInt(String(d.ano ?? ''), 10);
+  const resumo = String(d.resumo ?? '').trim();
+  const termos = [...new Set((d.palavras_chave || []).map((p) => String(p ?? '').replaceAll(';', ' ').trim()).filter(Boolean))];
+  await fExtra.escrever(id, String(d.titulo).trim(), resumo || null, utilizavel(resumo) ? 't' : 'f', d.nivel_academico, d.programa_origem,
+    Number.isFinite(ano) ? ano : null, termos.join('; ') || null, d.url || null);
+  let ordem = 0;
+  const vistos = new Set();
+  for (const [papel, nomes] of [['Autor', d.autores], ['Orientador', [d.orientador]], ['Co-orientador', d.co_orientadores]]) {
+    for (const nome of (nomes ?? []).map((n) => String(n ?? '').trim()).filter(Boolean)) {
+      if (vistos.has(`${papel}:${nome}`)) continue;
+      vistos.add(`${papel}:${nome}`);
+      await fExtraPessoa.escrever(id, ordem += 1, nome, papel);
+    }
+  }
+}
+await Promise.all([fExtra.fim(), fExtraPessoa.fim()]);
+
 // --------------------------------------------------------------------- meta
 //
 // `sha256_lotes` é a checagem de idade que faltava. As duas bases não mudam quando
@@ -190,4 +218,5 @@ console.log(`registros com resumo utilizável ${registrosComResumo}`);
 console.log(`pessoas              ${pessoas.size} (de ${grafias.size} grafias)`);
 console.log(`vínculos pessoa      ${fRegPessoa.total}`);
 console.log(`palavras-chave       ${fPalavra.total}`);
+console.log(`iniciação científica e eventos (à parte) ${extras.length}`);
 console.log(`\nCSV em ${destino}`);

@@ -4,13 +4,13 @@
  */
 import type { TipoBusca } from '@/types';
 import { carregarJsonGz } from './data-loader';
-import { carregarManifestoColecoes } from './collection-loader';
+import { carregarManifestoColecoes, type Catalogo } from './collection-loader';
 import { chaveBusca, termosBusca, nivelBusca } from './utils';
 
 export interface IndiceBusca {
   schema: 1;
   tipos: TipoBusca[];
-  colecoes: Array<[nome: string, catalogo: 'ppg' | 'tcc']>;
+  colecoes: Array<[nome: string, catalogo: Catalogo]>;
   itens: Array<[nome: string, tipo: number, registros: number, colecoes: number[]]>;
   /**
    * Bytes comprimidos de cada coleção, na ordem de `colecoes`. Não é publicado no
@@ -20,7 +20,7 @@ export interface IndiceBusca {
 }
 
 /** Uma coleção em que o item aparece, com o tamanho do download quando conhecido. */
-export interface ColecaoDoItem { nome: string; catalogo: 'ppg' | 'tcc'; bytes?: number }
+export interface ColecaoDoItem { nome: string; catalogo: Catalogo; bytes?: number }
 
 export interface ResultadoBusca {
   nome: string;
@@ -95,27 +95,28 @@ export function colecoesDosItens(itens: readonly ResultadoBusca[], orcamento = O
   const { escolhidas, omitidas } = dentroDoOrcamento(ordenadas, orcamento, obrigatorias);
   return {
     programas: escolhidas.filter((c) => c.catalogo === 'ppg').map((c) => c.nome),
-    cursosTcc: escolhidas.filter((c) => c.catalogo === 'tcc').map((c) => c.nome),
+    cursosTcc: escolhidas.filter((c) => c.catalogo !== 'ppg').map((c) => c.nome),
     omitidas,
   };
 }
 
 /** As duas partes do catálogo no manifesto (`scripts/busca-index.mjs`). */
-export type ParteBusca = 'nomes' | 'titulos';
-const PARTES: Record<ParteBusca, { campo: 'busca' | 'buscaTitulos'; caminho: RegExp }> = {
+export type ParteBusca = 'nomes' | 'titulos' | 'extra';
+const PARTES: Record<ParteBusca, { campo: 'busca' | 'buscaTitulos' | 'buscaExtra'; caminho: RegExp }> = {
   nomes: { campo: 'busca', caminho: /^\/data\/busca-[a-f0-9]{64}\.json\.gz$/ },
   titulos: { campo: 'buscaTitulos', caminho: /^\/data\/busca-titulos-[a-f0-9]{64}\.json\.gz$/ },
+  extra: { campo: 'buscaExtra', caminho: /^\/data\/busca-extra-[a-f0-9]{64}\.json\.gz$/ },
 };
 
 export type ManifestoBusca = Awaited<ReturnType<typeof carregarManifestoColecoes>>
-  & { files?: Record<string, string>; busca?: { path?: unknown }; buscaTitulos?: { path?: unknown } };
+  & { files?: Record<string, string>; busca?: { path?: unknown }; buscaTitulos?: { path?: unknown }; buscaExtra?: { path?: unknown } };
 
 export const lerManifestoBusca = (signal?: AbortSignal) => carregarManifestoColecoes(signal) as Promise<ManifestoBusca>;
 
 /** Bytes comprimidos de cada coleção do manifesto, por `catálogo\u0000nome`. */
 export function tamanhosDasColecoes(manifest: ManifestoBusca): Map<string, number> {
   const tamanhos = new Map<string, number>();
-  for (const catalogo of ['ppg', 'tcc'] as const) for (const c of manifest.collections[catalogo]) tamanhos.set(`${catalogo}\u0000${c.nome}`, c.bytes);
+  for (const catalogo of ['ppg', 'tcc', 'extra'] as const) for (const c of manifest.collections[catalogo] ?? []) tamanhos.set(`${catalogo}\u0000${c.nome}`, c.bytes);
   return tamanhos;
 }
 
@@ -321,6 +322,9 @@ export function itensDaEntidade(indice: IndiceBusca, tipo: TipoBusca, nome: stri
   }
   return achados;
 }
+
+/** Achado do catálogo extra (iniciação científica e eventos), que a busca mostra à parte dos itens de teses e TCCs. */
+export const ehExtra = (i: ResultadoBusca) => i.colecoes.length > 0 && i.colecoes.every((c) => c.catalogo === 'extra');
 
 const ehPapel = (i: ResultadoBusca) => PAPEIS_DA_PESSOA.includes(i.tipo);
 

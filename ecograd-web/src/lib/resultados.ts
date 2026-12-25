@@ -65,11 +65,27 @@ export function compararColecoes(docs: readonly Documento[], nomes: readonly str
   });
 }
 export interface FiltroTrabalhos { busca: string; colecao: string; comResumo: boolean }
+/** Valores do filtro de coleção que escolhem a origem, quando a lista tem também obras de fora do repositório. */
+export const SO_REPOSITORIO = '§repositorio';
+export const SO_ADICIONAIS = '§adicionais';
+/** Uma obra de fora do repositório na lista: `texto` é o que a busca lê. */
+export interface TrabalhoAdicional { ano: number; titulo: string; texto: string }
+type Ordenavel = { ano: number | null; titulo: string };
+const maisRecentes = (a: Ordenavel, b: Ordenavel) => (b.ano ?? -Infinity) - (a.ano ?? -Infinity) || a.titulo.localeCompare(b.titulo, 'pt-BR');
+/** Registros e obras adicionais numa lista só, na mesma ordem. Coleção e resumo só existem no repositório. */
+export function filtrarComAdicionais<T extends TrabalhoAdicional>(docs: readonly Documento[], adicionais: readonly T[], filtro: FiltroTrabalhos): Array<Documento | T> {
+  const { colecao } = filtro;
+  const origem = colecao === SO_REPOSITORIO || colecao === SO_ADICIONAIS;
+  const doRepositorio = colecao === SO_ADICIONAIS ? [] : filtrarTrabalhos(docs, origem ? { ...filtro, colecao: '' } : filtro);
+  if ((colecao && colecao !== SO_ADICIONAIS) || filtro.comResumo) return doRepositorio;
+  const termos = termosBusca(filtro.busca);
+  return [...doRepositorio, ...adicionais.filter((a) => correspondeBusca(a.texto, termos))].sort(maisRecentes);
+}
 export function filtrarTrabalhos(docs: readonly Documento[], filtro: FiltroTrabalhos) {
   const termos = termosBusca(filtro.busca);
   return docs.filter((d) => (!filtro.colecao || d.programa_origem === filtro.colecao) && (!filtro.comResumo || !!d.resumo.trim()) &&
     (!termos.length || correspondeBusca([d.titulo, ...d.autores, d.orientador, ...d.palavras_chave, d.resumo].join(' '), termos)))
-    .slice().sort((a, b) => (b.ano ?? -Infinity) - (a.ano ?? -Infinity) || a.titulo.localeCompare(b.titulo, 'pt-BR'));
+    .sort(maisRecentes);
 }
 /**
  * Contagens por base e tipo: os painéis do Dashboard e o relatório pedem as

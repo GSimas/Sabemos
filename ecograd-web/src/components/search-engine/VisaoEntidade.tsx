@@ -5,6 +5,7 @@ import { BotaoEntidade, Card, Dica, Kpi, Tabela, TextoDoAcervo } from '@/compone
 import { Trabalhos, FonteTrabalho } from '@/components/results/Trabalhos';
 import { PainelRelacionados } from '@/components/results/Relacoes';
 import { relacionados } from '@/lib/resultados';
+import { ehColecaoExtra } from '@/lib/entities';
 import { Tabs } from '@/components/ui/Tabs';
 import { carregarIndiceOrientacoes, orientacoesDe, orientacoesLocais, temOrientacoes } from '@/lib/orientacoes';
 import { itemDoAcervo, itemInteiro } from '@/lib/busca-global';
@@ -16,6 +17,7 @@ import { BlocoEmJanela } from '@/components/ui/BlocoEmJanela';
 import { IconeOrientador } from '@/components/ui/IconeOrientador';
 import { CarregarDoAcervo } from './CarregarDoAcervo';
 import { configProducaoCapes } from '@/lib/config-indice';
+import type { ConfigIndice } from '@/lib/recorte-remoto';
 import { preguicoso } from '@/lib/preguicoso';
 import { NOTA_EXPORTACAO, NOTA_FILTROS } from '@/components/ui/Tabela';
 import { PAPEIS_PESSOA, type Documento, type PapelPessoa, type TipoBusca } from '@/types';
@@ -23,6 +25,7 @@ import { PAPEIS_PESSOA, type Documento, type PapelPessoa, type TipoBusca } from 
 // quando alguém vai abri-la.
 const { Componente: ProducaoDaTese, precarregar: precarregarDaTese } = preguicoso(() => import('@/components/results/ProducaoDaTese').then((m) => m.ProducaoDaTese));
 const { Componente: ProducaoDoOrientador, precarregar: precarregarDoOrientador } = preguicoso(() => import('@/components/results/ProducaoDoOrientador').then((m) => m.ProducaoDoOrientador));
+const { Componente: TrabalhosComCapes, precarregar: precarregarTrabalhos } = preguicoso(() => import('@/components/results/TrabalhosComCapes').then((m) => m.TrabalhosComCapes));
 
 export const JUSTIFICATIVA: Record<TipoBusca, string> = {
   Documento: 'Metadados do registro selecionado no recorte local.',
@@ -46,7 +49,10 @@ const ASSOCIADOS: ReadonlyArray<readonly [TipoBusca, string, string]> = [
   ['Macrotema', 'Temas da base', 'Temas da base dos trabalhos'],
 ];
 
-function BotoesDossie({ termo, graficos, trabalhos, orientados, capes }: { termo: string; graficos?: ReactNode; trabalhos?: { docs: readonly Documento[]; termo: string }; orientados?: string; capes?: { descricao: string; conteudo: ReactNode; precarregar: () => void } | false }) {
+const LISTA_ASSOCIADOS = { sessionKey: 'dossie.trabalhos', titulo: 'Trabalhos associados' };
+const soRepositorio = (docs: readonly Documento[]) => <Trabalhos docs={docs} {...LISTA_ASSOCIADOS} mostrarResumo={false} semCabecalho />;
+
+function BotoesDossie({ termo, graficos, trabalhos, orientados, capes }: { termo: string; graficos?: ReactNode; trabalhos?: { docs: readonly Documento[]; termo: string; /** Teses que ligam a pessoa à CAPES: a produção declarada entra na lista, sinalizada. */ capes?: { config: ConfigIndice; urls: readonly string[] } | false }; orientados?: string; capes?: { descricao: string; conteudo: ReactNode; precarregar: () => void } | false }) {
   const blocos = [graficos, trabalhos, orientados, capes].filter(Boolean).length;
   if (!blocos) return null;
   return <div role="group" aria-label="Aprofundar o dossiê" className={`grid gap-3 sm:grid-cols-2 ${blocos === 4 ? 'lg:grid-cols-4' : blocos === 3 ? 'lg:grid-cols-3' : ''}`}>
@@ -55,10 +61,13 @@ function BotoesDossie({ termo, graficos, trabalhos, orientados, capes }: { termo
       {graficos}
     </BlocoEmJanela>}
     {trabalhos && <BlocoEmJanela titulo="Trabalhos e elementos associados" elemento={termo} icone={<BookOpenText size={20} aria-hidden="true" />}
-      descricao={`${trabalhos.docs.length.toLocaleString('pt-BR')} ${trabalhos.docs.length === 1 ? 'registro associado' : 'registros associados'} e as pessoas e os temas que aparecem neles, em abas.`}>
+      descricao={`${trabalhos.docs.length.toLocaleString('pt-BR')} ${trabalhos.docs.length === 1 ? 'registro associado' : 'registros associados'} e as pessoas e os temas que aparecem neles, em abas.${trabalhos.capes ? ' Inclui a produção declarada à CAPES, sinalizada como adicional ao repositório da UFSC.' : ''}`}
+      precarregar={trabalhos.capes ? precarregarTrabalhos : undefined}>
       {/* Uma aba por tipo, só os que têm algum nome além do próprio item (pedido do dono). */}
       <Tabs chaveSessao="dossie.associados" abas={[
-        { valor: 'trabalhos', rotulo: 'Trabalhos', conteudo: <Trabalhos docs={trabalhos.docs} sessionKey="dossie.trabalhos" titulo="Trabalhos associados" mostrarResumo={false} semCabecalho /> },
+        { valor: 'trabalhos', rotulo: 'Trabalhos', conteudo: trabalhos.capes
+          ? <Suspense fallback={soRepositorio(trabalhos.docs)}><TrabalhosComCapes docs={trabalhos.docs} {...LISTA_ASSOCIADOS} {...trabalhos.capes} /></Suspense>
+          : soRepositorio(trabalhos.docs) },
         ...ASSOCIADOS.filter(([t]) => relacionados(trabalhos.docs, t).some(([nome]) => nome !== trabalhos.termo)).map(([t, rotulo, titulo]) => (
           { valor: t, rotulo, conteudo: <PainelRelacionados docs={trabalhos.docs} tipo={t} titulo={titulo} excluir={trabalhos.termo} /> })),
       ]} />
@@ -77,6 +86,7 @@ function BotoesDossie({ termo, graficos, trabalhos, orientados, capes }: { termo
 
 export function VisaoEntidade({ tipo, docs, termo, analises, graficos }: { tipo: TipoBusca; docs: readonly Documento[]; termo: string; analises?: ReactNode; graficos?: ReactNode }) {
   const tcc = useSabemosStore((s) => s.cursosTccSelecionados);
+  const ehTcc = (nome: string) => tcc.includes(nome) && !ehColecaoExtra(nome);
   const navegar = useSabemosStore((s) => s.navegarPara);
   const base = useSabemosStore((s) => s.docs);
   // Papéis que este nome exerce na base inteira — e não só nos `docs` do recorte
@@ -107,7 +117,7 @@ export function VisaoEntidade({ tipo, docs, termo, analises, graficos }: { tipo:
       <Card className="space-y-3">
         <p className="text-sm text-slate-300">{doc.ano ?? 'Ano não informado'} · Tipo registrado: {doc.nivel_academico || 'não informado'}</p>
         <p className="text-sm"><strong>Coleção:</strong> {doc.programa_origem || 'não informada'}</p>
-        {tcc.includes(doc.programa_origem) && <p className="text-xs text-slate-300">Acervo de TCCs (graduação ou especialização). O tipo acima reproduz a base, inclusive possíveis inconsistências; não foi inferido pelo nome da coleção.</p>}
+        {ehTcc(doc.programa_origem) && <p className="text-xs text-slate-300">Acervo de TCCs (graduação ou especialização). O tipo acima reproduz a base, inclusive possíveis inconsistências; não foi inferido pelo nome da coleção.</p>}
         <div className="flex flex-wrap gap-2"><FonteTrabalho doc={doc} /></div>
         <p className="break-words text-xs text-slate-400">Fonte informada no registro: {doc.url || 'ausente'}. O acesso ao texto completo depende do repositório.</p>
       </Card>
@@ -146,6 +156,7 @@ export function VisaoEntidade({ tipo, docs, termo, analises, graficos }: { tipo:
   }
   const ehPapel = (PAPEIS_PESSOA as readonly string[]).includes(tipo);
   const urlsOrientadas = docs.filter((d) => d.orientador === termo && d.url && !tcc.includes(d.programa_origem)).map((d) => d.url);
+  const ehOrientadorCapes = !!producaoCapes && (tipo === 'Orientador' || (tipo === 'Pessoa' && urlsOrientadas.length > 0));
   return <section className="space-y-5" aria-label={`Trabalhos e relações de ${termo}`}>
     {tipo === 'Pessoa' && papeis.length > 0 && <section className="card space-y-3" aria-label="Papéis no recorte">
       <div className="flex items-center gap-2"><h3 className="text-base font-semibold">Papéis no recorte</h3><Dica rotulo="Como ler: papéis no recorte"><p>Os trabalhos associados reúnem todos os papéis. Abra um papel para ver só a parte dele. Um mesmo trabalho pode contar em mais de um papel.</p></Dica></div>
@@ -159,20 +170,20 @@ export function VisaoEntidade({ tipo, docs, termo, analises, graficos }: { tipo:
       <button type="button" className="btn ml-2 text-xs" onClick={() => navegar('Pessoa', termo)}>Ver todos os trabalhos da pessoa</button>
     </p>}
     <CarregarDoAcervo tipo={tipo} termo={termo} registrosNaAnalise={docs.length} />
-    <div className="grid gap-3 sm:grid-cols-2"><Kpi rotulo="Registros associados" valor={docs.length} /><Kpi rotulo="Coleções representadas" valor={colecoes.length} detalhe={`${colecoes.filter((n) => tcc.includes(n)).length} do catálogo de TCCs`}>
+    <div className="grid gap-3 sm:grid-cols-2"><Kpi rotulo="Registros associados" valor={docs.length} /><Kpi rotulo="Coleções representadas" valor={colecoes.length} detalhe={`${colecoes.filter(ehTcc).length} do catálogo de TCCs${colecoes.some(ehColecaoExtra) ? ` e ${colecoes.filter(ehColecaoExtra).length} de iniciação científica ou eventos` : ''}`}>
       <ul className="mt-2 max-h-48 space-y-1.5 overflow-auto border-t border-eco-border pr-1 pt-2 text-xs" aria-label="Coleções representadas e registros em cada uma">
         {registrosPorColecao.map(([nome, n]) => <li key={nome} className="flex items-start justify-between gap-3">
-          <span className="min-w-0 break-words text-slate-200">{nome}{tcc.includes(nome) && <span className="text-slate-400"> · TCC</span>}</span>
+          <span className="min-w-0 break-words text-slate-200">{nome}{ehTcc(nome) && <span className="text-slate-400"> · TCC</span>}</span>
           <span className="shrink-0 tabular-nums text-slate-400">{n} {n === 1 ? 'registro' : 'registros'}</span>
         </li>)}
       </ul>
     </Kpi></div>
-    <BotoesDossie termo={termo} graficos={graficos} trabalhos={{ docs, termo }} orientados={ehPapel || tipo === 'Pessoa' ? termo : undefined}
+    <BotoesDossie termo={termo} graficos={graficos} trabalhos={{ docs, termo, capes: ehOrientadorCapes && urlsOrientadas.length > 0 && { config: producaoCapes!, urls: urlsOrientadas } }} orientados={ehPapel || tipo === 'Pessoa' ? termo : undefined}
       // Só o papel de orientador: a ponte confirma o orientador da CAPES, nunca o coorientador.
-      capes={(tipo === 'Orientador' || (tipo === 'Pessoa' && urlsOrientadas.length > 0)) && !!producaoCapes && {
+      capes={ehOrientadorCapes && {
         descricao: 'Artigos, anais, livros e capítulos declarados à CAPES, de 2017 a 2024, com esta pessoa na autoria.',
         precarregar: precarregarDoOrientador,
-        conteudo: <ProducaoDoOrientador config={producaoCapes} urls={urlsOrientadas} />,
+        conteudo: <ProducaoDoOrientador config={producaoCapes!} urls={urlsOrientadas} />,
       }} />
     {analises}
   </section>;
@@ -253,7 +264,7 @@ function Orientados({ termo }: { termo: string }) {
   return <section className="space-y-4" aria-label="Orientados">
     <div className="flex items-center gap-2">
       <p className="text-sm font-semibold">{plural(linhas.length, 'pessoa orientada', 'pessoas orientadas')}</p>
-      <Dica rotulo="Como ler: orientados"><p>Pessoas que este nome orientou ou coorientou em qualquer coleção do acervo, da mais recente à mais antiga. O capelo marca quem também orienta ou coorienta. Um nome de coleção não carregada também abre o dossiê: carregamos só as coleções da pessoa, o que substitui a análise atual. A correspondência é pelo nome exato; nomes iguais podem representar pessoas diferentes.</p><p>{NOTA_FILTROS} {NOTA_EXPORTACAO}</p></Dica>
+      <Dica rotulo="Como ler: orientados"><p>Pessoas que este nome orientou ou coorientou em teses, dissertações e TCCs de qualquer coleção do acervo, da mais recente à mais antiga. A iniciação científica não entra. O capelo marca quem também orienta ou coorienta. Um nome de coleção não carregada também abre o dossiê: carregamos só as coleções da pessoa, o que substitui a análise atual. A correspondência é pelo nome exato; nomes iguais podem representar pessoas diferentes.</p><p>{NOTA_FILTROS} {NOTA_EXPORTACAO}</p></Dica>
     </div>
     {!indice && <p role={isError ? 'alert' : 'status'} className={isError ? 'text-sm text-amber-200' : 'text-sm text-slate-400'}>
       {isError ? 'Não foi possível consultar todo o acervo. Mostrando só as coleções carregadas.' : 'Consultando todo o acervo. Por enquanto, só as coleções carregadas.'}

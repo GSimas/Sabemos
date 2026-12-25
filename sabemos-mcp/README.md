@@ -57,6 +57,7 @@ instalação, defina `SABEMOS_INDICE_URL` e `SABEMOS_INDICE_CHAVE`.
 | Ferramenta | Para quê |
 | --- | --- |
 | `panorama_tematico` | o retrato exato de um tema: total, distribuições, orientadores e amostra com resumo — comece por aqui |
+| `iniciacao_cientifica_e_eventos` | o mesmo retrato na iniciação científica e nos anais de eventos, um conjunto à parte que nunca se soma aos outros |
 | `obras_do_tema` | os ids de **todas** as obras do tema, para ler o conjunto inteiro em vez da amostra |
 | `resumos_das_obras` | resumo completo, em páginas, na ordem que numera as citações |
 | `consultar_sql` | um `SELECT` somente leitura sobre pessoas, orientações, coleções, rede |

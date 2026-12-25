@@ -236,6 +236,17 @@ const TABELA_OPENALEX = ['producao_openalex', 'producao_openalex.csv', ['obra_id
   { citacoes: 'int', tem_resumo: 'bool', retratado: 'bool' }];
 // A ponte das pessoas (autor da produção → pessoa no Sabemos): também só se a tabela existir.
 const TABELA_PONTE_PESSOA = ['ponte_pessoa_ri', 'ponte_pessoa_ri.csv', ['pessoa_capes', 'nome_ri', 'teses'], { pessoa_capes: 'int', teses: 'int' }];
+// Iniciação científica e eventos (ADR 008). Por HTTPS não há DDL: quem cria as tabelas é `indice/extras.sql`,
+// que `indice-carregar.mjs` executa sozinho e que aqui precisa ter sido aplicado antes.
+const TABELAS_EXTRAS = [
+  ['trabalho_extra', 'trabalho_extra.csv', ['id', 'titulo', 'resumo', 'resumo_utilizavel', 'tipo', 'colecao', 'ano', 'palavras_chave', 'url'], { id: 'int', resumo_utilizavel: 'bool', ano: 'int' }],
+  ['trabalho_extra_pessoa', 'trabalho_extra_pessoa.csv', ['trabalho_id', 'ordem', 'nome', 'papel'], { trabalho_id: 'int', ordem: 'int' }],
+];
+if (simular || (await fetch(`${base}/rest/v1/trabalho_extra?select=id&limit=1`, { headers: { apikey: chave, authorization: `Bearer ${chave}` } })).ok) {
+  TABELAS.splice(TABELAS.length - 1, 0, ...TABELAS_EXTRAS);
+} else {
+  console.warn('  iniciação científica e eventos não instalados (indice/extras.sql): tabelas puladas.');
+}
 const recorteInstalado = simular
   ? TABELAS_RECORTE.every(([, arquivo]) => existsSync(join(origem, arquivo)))
   : (await fetch(`${base}/rest/v1/registro_publicado?select=posicao&limit=1`, { headers: { apikey: chave, authorization: `Bearer ${chave}` } })).ok;

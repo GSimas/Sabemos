@@ -1,4 +1,4 @@
-import { colecoesDosItens, pessoaInteira, type ResultadoBusca } from '@/lib/busca-global';
+import { colecoesDosItens, ehExtra, pessoaInteira, type ColecaoDoItem, type ResultadoBusca } from '@/lib/busca-global';
 import { buscarNoIndice } from './indice-busca';
 import type { Documento, TipoBusca } from '@/types';
 import { mesmaSelecao } from '@/lib/selecao';
@@ -48,7 +48,7 @@ export async function pessoaNoAcervo(nome: string, signal?: AbortSignal): Promis
 /** O que a busca da apresentação tem selecionado: itens soltos e coleções inteiras. */
 export interface EscolhaAcervo {
   itens: readonly ResultadoBusca[];
-  colecoes: readonly { nome: string; catalogo: 'ppg' | 'tcc' }[];
+  colecoes: readonly Pick<ColecaoDoItem, 'nome' | 'catalogo'>[];
 }
 
 /**
@@ -63,7 +63,7 @@ export function colecoesDaEscolha({ itens, colecoes }: EscolhaAcervo, orcamento 
   const cursosTcc = new Set<string>();
   for (const c of colecoes) (c.catalogo === 'ppg' ? programas : cursosTcc).add(c.nome);
   // O que já vem inteiro por escolha direta não gasta o orçamento dos itens.
-  const jaVem = (c: { nome: string; catalogo: 'ppg' | 'tcc' }) => (c.catalogo === 'ppg' ? programas : cursosTcc).has(c.nome);
+  const jaVem = (c: Pick<ColecaoDoItem, 'nome' | 'catalogo'>) => (c.catalogo === 'ppg' ? programas : cursosTcc).has(c.nome);
   const resto = itens.map((i) => ({ ...i, colecoes: i.colecoes.filter((c) => !jaVem(c)) }));
   const escolha = colecoesDosItens(resto, orcamento);
   escolha.programas.forEach((n) => programas.add(n));
@@ -77,7 +77,8 @@ export function colecoesDaEscolha({ itens, colecoes }: EscolhaAcervo, orcamento 
  * índice não responder, as coleções inteiras são baixadas.
  */
 export function recorteRemotoAtivo(escolha: EscolhaAcervo): boolean {
-  return escolha.itens.length > 0 && !!configRecorteRemoto();
+  // O índice não tem iniciação científica nem eventos: uma escolha só deles baixa as coleções, que são pequenas.
+  return escolha.itens.some((i) => !ehExtra(i)) && !!configRecorteRemoto();
 }
 
 /**
@@ -92,7 +93,8 @@ export function recorteDaEscolha({ itens, colecoes }: EscolhaAcervo): ItemRecort
   if (itens.length === 0) return [];
   const grupos = usePessoas.getState().grupos;
   return [
-    ...itens.map((i): ItemRecorte => {
+    // A pessoa escolhida nos dois catálogos é um item só do recorte.
+    ...itens.filter((i, n) => itens.findIndex((o) => o.tipo === i.tipo && o.nome === i.nome) === n).map((i): ItemRecorte => {
       const grafias = ehPessoa(i.tipo) ? grupoDe(grupos, i.nome)?.grafias : undefined;
       return grafias?.length ? { tipo: i.tipo, nome: i.nome, grafias } : { tipo: i.tipo, nome: i.nome };
     }),

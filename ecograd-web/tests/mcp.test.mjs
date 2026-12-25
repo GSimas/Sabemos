@@ -33,7 +33,7 @@ const postar = (corpo, cabecalhos = {}) => pedir({
 const cliente = new Client({ name: 'teste', version: '1' });
 await cliente.connect(new StreamableHTTPClientTransport(new URL(URL_MCP), { fetch: (url, o) => atenderMcp(new Request(url, o), limite) }));
 const { tools } = await cliente.listTools();
-assert.deepEqual(tools.map((t) => t.name).sort(), ['consultar_sql', 'contar_acervo', 'dicionario', 'obras_do_tema', 'panorama_tematico', 'pessoa', 'resumos_das_obras', 'serie_anual']);
+assert.deepEqual(tools.map((t) => t.name).sort(), ['consultar_sql', 'contar_acervo', 'dicionario', 'iniciacao_cientifica_e_eventos', 'obras_do_tema', 'panorama_tematico', 'pessoa', 'resumos_das_obras', 'serie_anual']);
 assert.ok(tools.every((t) => t.annotations?.readOnlyHint === true && t.annotations.destructiveHint === false), 'ferramenta sem a marca de somente leitura');
 const resposta = await cliente.callTool({ name: 'contar_acervo', arguments: {} });
 assert.equal(JSON.parse(resposta.content[0].text)[0].registros, 10);

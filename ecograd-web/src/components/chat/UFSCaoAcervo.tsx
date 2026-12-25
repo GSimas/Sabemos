@@ -230,7 +230,7 @@ function Turno({ resposta: r, indice, config, ocupado, emCurso, turnos, aoAprofu
       {emCurso && <p role="status" className="mb-2 text-xs text-slate-400">{ETAPAS[emCurso.etapa]}…</p>}
       {emCurso?.parcial ? <TextoDoUFSCao texto={emCurso.parcial} escrevendo /> : <>
         <CorpoDaResposta resposta={r} fontes={fontes} indice={indice} />
-        <FontesDaResposta fontes={fontes} total={r.panorama?.obras} rotulo="Fontes consultadas" indice={indice} />
+        <FontesDaResposta fontes={fontes} total={r.extras?.amostra?.length ? undefined : r.panorama?.obras} rotulo="Fontes consultadas" indice={indice} />
         <ComoApurei resposta={r} />
       </>}
       <AcoesDaResposta texto={r.texto} pergunta={r.pergunta} tela="acervo" modelo={r.modelo} fontes={fontes} voto={r.voto} aoVotar={aoVotar} aoRefazer={aoRefazer}
@@ -381,7 +381,9 @@ function ComoApurei({ resposta: r }: { resposta: RespostaAcervo }) {
           {r.panorama && ` ${r.panorama.obras.toLocaleString('pt-BR')} obras encontradas no título, resumo ou palavras-chave; ${(r.panorama.amostra ?? []).length} foram lidas, com cota por coleção.`}
           {r.panorama?.busca_por_significado && ` A busca por significado acrescentou ${r.panorama.obras_so_por_significado ?? 0} obras próximas que não usam esses termos; elas podem estar na amostra, mas não entram nas contagens.`}
           {r.semSignificado && ' A busca por significado não respondeu, e a amostra ficou só com os termos.'}
-          {r.panorama?.amplo_demais && ' O tema é amplo demais para contar as obras dentro do limite do banco: a amostra veio só por significado, e a resposta não traz números.'}</p>}
+          {r.panorama?.amplo_demais && ' O tema é amplo demais para contar as obras dentro do limite do banco: a amostra veio só por significado, e a resposta não traz números.'}
+          {r.extras && (r.extras.falhou ? ' A busca na iniciação científica e nos eventos não respondeu.'
+            : ` À parte, ${r.extras.trabalhos.toLocaleString('pt-BR')} trabalhos de iniciação científica e de eventos usam os termos; ${(r.extras.amostra ?? []).length} foram lidos. Eles não entram na conta das obras.`)}</p>}
         {r.erroPanorama && <p className="erro">A busca do tema falhou: {r.erroPanorama}</p>}
         {r.dados && <>
           <p>Consulta executada no índice, somente leitura ({r.dados.linhas.length} linhas{r.dados.truncado ? ', truncado' : ''}):</p>

@@ -98,10 +98,10 @@ export function comAcentos(termo: string, docs: readonly Documento[]): string {
 const comContagem = (tipo: TipoBusca, itens: readonly Contado[], rotular: (nome: string) => string = (n) => n): Trecho[] =>
   enumerar(itens.map((c) => [{ tipo, nome: c.nome, rotulo: rotular(c.nome) }, ` (${num(c.n)})`]));
 
-const NIVEIS = { Teses: ['tese', 'teses'], 'Dissertações': ['dissertação', 'dissertações'], TCC: ['TCC', 'TCCs'], Outros: ['de outro tipo', 'de outros tipos'] } as const;
+const NIVEIS = { Teses: ['tese', 'teses'], 'Dissertações': ['dissertação', 'dissertações'], TCC: ['TCC', 'TCCs'], 'Iniciação Científica': ['trabalho de iniciação científica', 'trabalhos de iniciação científica'], 'Trabalhos em Evento': ['trabalho de evento', 'trabalhos de evento'], Outros: ['de outro tipo', 'de outros tipos'] } as const;
 function niveis(docs: readonly Documento[]): string {
   const n = new Map<keyof typeof NIVEIS, number>();
-  for (const d of docs) { const k = normalizarNivel(d.nivel_academico) as keyof typeof NIVEIS; n.set(k, (n.get(k) ?? 0) + 1); }
+  for (const d of docs) { const k = normalizarNivel(d.nivel_academico); n.set(k, (n.get(k) ?? 0) + 1); }
   return enumerar([...n].sort((a, b) => b[1] - a[1]).map(([k, t]) => [`${num(t)} ${NIVEIS[k][t === 1 ? 0 : 1]}`])).join('');
 }
 

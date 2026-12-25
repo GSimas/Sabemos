@@ -2,7 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useId, useMemo, useState, typ
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { Check, Info, Rocket, Search, X } from 'lucide-react';
 import { chaveBusca, cn, termosBusca } from '@/lib/utils';
-import { juntarPapeis, type ResultadoBusca } from '@/lib/busca-global';
+import { ehExtra, juntarPapeis, type ResultadoBusca } from '@/lib/busca-global';
 import { buscarNoIndice, completarIndiceDeBusca, prepararIndiceDeBusca } from '@/services/indice-busca';
 import { configBuscaRemota } from '@/lib/config-indice';
 import { carregarCobertura, type ColecaoCobertura } from '@/lib/colecoes';
@@ -21,7 +21,7 @@ const BUSCA_REMOTA = !!configBuscaRemota();
 // Um formatador só: `toLocaleString` monta um a cada chamada, e a lista re-renderiza a cada tecla.
 const NUMERO = new Intl.NumberFormat('pt-BR');
 const plural = (n: number, um: string, varios: string) => `${NUMERO.format(n)} ${n === 1 ? um : varios}`;
-const ACERVO = { ppg: 'Pós-Graduação', tcc: 'Graduação' } as const;
+const ACERVO = { ppg: 'Pós-Graduação', tcc: 'Graduação', extra: 'Iniciação científica e eventos' } as const;
 /** Coleções são poucas e grossas: um punhado no topo basta para não abafar os itens. */
 const MAX_COLECOES = 8;
 
@@ -29,10 +29,11 @@ type Opcao =
   | { kind: 'item'; chave: string; nome: string; item: ResultadoBusca }
   | { kind: 'colecao'; chave: string; nome: string; colecao: ColecaoCobertura };
 
-/** "108 registros", e na pessoa também quantos em cada papel. */
-const contagem = (i: ResultadoBusca) => `${plural(i.registros, 'registro', 'registros')}${i.papeis ? ` (${i.papeis.map(([p, n]) => `${p.toLowerCase()} ${NUMERO.format(n)}`).join(', ')})` : ''}`;
+/** "108 registros", e na pessoa também quantos em cada papel. A mesma pessoa pode vir duas vezes, uma por catálogo. */
+const contagem = (i: ResultadoBusca) => `${ehExtra(i) ? `${ACERVO.extra} · ` : ''}${plural(i.registros, 'registro', 'registros')}${i.papeis ? ` (${i.papeis.map(([p, n]) => `${p.toLowerCase()} ${NUMERO.format(n)}`).join(', ')})` : ''}`;
 
-const chaveItem = (i: ResultadoBusca) => `item:${i.tipo}:${i.nome}`;
+const chaveItem = (i: ResultadoBusca) => `${ehExtra(i) ? 'extra' : 'item'}:${i.tipo}:${i.nome}`;
+const etiqueta = (o: Opcao) => (o.kind === 'colecao' ? 'Coleção' : o.item.tipo);
 const chaveColecao = (c: { tipo: string; nome: string }) => `colecao:${c.tipo}:${c.nome}`;
 
 /**
@@ -136,7 +137,8 @@ export function BuscaGlobal() {
       .slice(0, MAX_COLECOES)
       .map((colecao): Opcao => ({ kind: 'colecao', chave: chaveColecao(colecao), nome: colecao.nome, colecao }));
     // Cada pessoa uma vez, com os papéis somados: escolher alguém carrega tudo dela.
-    const itens = juntarPapeis(achados.data?.itens ?? []).map((item): Opcao => ({ kind: 'item', chave: chaveItem(item), nome: item.nome, item }));
+    // A iniciação científica e os eventos vêm depois e em linhas próprias: não somam aos registros de teses e TCCs.
+    const itens = [...juntarPapeis(achados.data?.itens ?? []), ...(achados.data?.extras ?? [])].map((item): Opcao => ({ kind: 'item', chave: chaveItem(item), nome: item.nome, item }));
     return [...colecoes, ...itens];
   }, [buscavel, achados.data, cobertura.data, chavesColecoes, consulta]);
 
@@ -154,7 +156,7 @@ export function BuscaGlobal() {
   const grupos = usePessoas((s) => s.grupos);
   // Cada pessoa escolhida, com todos os papéis e coleções dela no acervo inteiro. Se a consulta falhar,
   // vale o que a lista trouxe.
-  const pessoas = useMemo(() => escolhidos.flatMap((e) => e.kind === 'item' && ehPessoa(e.item.tipo) ? [e.item.nome] : []), [escolhidos]);
+  const pessoas = useMemo(() => escolhidos.flatMap((e) => e.kind === 'item' && ehPessoa(e.item.tipo) && !ehExtra(e.item) ? [e.item.nome] : []), [escolhidos]);
   const inteiras = useQueries({
     queries: pessoas.map((nome) => ({
       queryKey: ['pessoa-no-acervo', nome, grupoDe(grupos, nome)?.grafias ?? []],
@@ -164,7 +166,7 @@ export function BuscaGlobal() {
     })),
     combine: (r) => ({ itens: r.map((x) => x.data ?? null), pendente: r.some((x) => x.isPending) }),
   });
-  const itemCompleto = useCallback((i: ResultadoBusca) => inteiras.itens[pessoas.indexOf(i.nome)] ?? i, [inteiras, pessoas]);
+  const itemCompleto = useCallback((i: ResultadoBusca) => (ehExtra(i) ? i : inteiras.itens[pessoas.indexOf(i.nome)] ?? i), [inteiras, pessoas]);
   /** O item como será carregado: a pessoa, inteira; o resto, como veio na lista. */
   const itemDe = (e: Opcao & { kind: 'item' }) => ehPessoa(e.item.tipo) ? itemCompleto(e.item) : e.item;
   const escolha = useMemo(() => ({
@@ -187,7 +189,7 @@ export function BuscaGlobal() {
   const downloadMiB = useMemo(() => mibDe(previa), [mibDe, previa]);
   // Só pessoas entram na fusão; coleções e temas ficam de fora.
   const candidatos = useMemo<Candidato[]>(
-    () => escolhidos.flatMap((e) => e.kind === 'item' && ehPessoa(e.item.tipo) ? [{ nome: e.item.nome, tipo: e.item.tipo, registros: e.item.registros }] : []),
+    () => escolhidos.flatMap((e) => e.kind === 'item' && ehPessoa(e.item.tipo) && !ehExtra(e.item) ? [{ nome: e.item.nome, tipo: e.item.tipo, registros: e.item.registros }] : []),
     [escolhidos],
   );
   /** O nome canônico para o qual esta grafia já aponta, quando houver fusão salva. */
@@ -278,7 +280,7 @@ export function BuscaGlobal() {
                     <div key={e.chave} className="eco-selecao-item rounded-lg border border-eco-border bg-eco-panel p-3">
                       <p className="flex items-start justify-between gap-3">
                         <span className="min-w-0 break-words text-sm font-semibold">{e.nome}</span>
-                        <span className="shrink-0 rounded-full border border-eco-border px-2 py-0.5 text-[.7rem] text-eco-accent">{e.kind === 'colecao' ? 'Coleção' : e.item.tipo}</span>
+                        <span className="shrink-0 rounded-full border border-eco-border px-2 py-0.5 text-[.7rem] text-eco-accent">{etiqueta(e)}</span>
                       </p>
                       {e.kind === 'colecao' ? <>
                         <p className="mt-1 text-sm text-slate-200">{ACERVO[e.colecao.tipo]} · {resumoCobertura(e.colecao)}</p>
@@ -303,7 +305,7 @@ export function BuscaGlobal() {
                 <li key={e.chave} className="eco-selecao-chip h-fit">
                   <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-eco-accent/40 bg-eco-accent/10 py-1 pl-2.5 pr-1 text-xs text-eco-accent">
                     <span className="min-w-0 break-words">{e.nome}</span>
-                    <span className="shrink-0 text-[.65rem] text-slate-400">{e.kind === 'colecao' ? 'Coleção' : e.item.tipo}</span>
+                    <span className="shrink-0 text-[.65rem] text-slate-400">{e.kind === 'item' && ehExtra(e.item) ? ACERVO.extra : etiqueta(e)}</span>
                     <button type="button" disabled={carregando} onClick={() => alternar(e)} aria-label={`Remover ${e.nome}`}
                       className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-60"><X size={12} /></button>
                   </span>
@@ -387,7 +389,7 @@ export function BuscaGlobal() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-start justify-between gap-3">
                       <span className="min-w-0 break-words text-slate-100">{o.nome}</span>
-                      <span className="shrink-0 rounded-full border border-eco-border px-2 py-0.5 text-[.7rem] text-eco-accent">{o.kind === 'colecao' ? 'Coleção' : o.item.tipo}</span>
+                      <span className="shrink-0 rounded-full border border-eco-border px-2 py-0.5 text-[.7rem] text-eco-accent">{etiqueta(o)}</span>
                     </span>
                     <span className="block text-xs text-slate-400">
                       {o.kind === 'colecao'

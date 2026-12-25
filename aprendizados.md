@@ -1778,7 +1778,87 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   cortesia vão 15 orientadores com 8 temas, e os resumos ficam com o que sobra depois da conversa. Medido nas 261 coleções, com
   a conversa no limite: nenhuma passa. As 30 maiores juntas, com a conversa no limite, ainda passam (71 mil).
 - **A pontuação grudava no último termo:** "juvenal?" não casava com nada, e a última palavra costuma ser o assunto.
-- Em aberto: a escolha usa só a pergunta atual e só os metadados. "E os métodos deles?" não sabe de quem se fala, e um assunto
-  que aparece apenas no texto do resumo não é achado.
+- **"E os métodos deles?" escolhia resumos ao acaso**, porque só a última pergunta contava. Agora `selecionarCatalogo` recebe a
+  conversa: sem assunto próprio, ou com "deles"/"esses", vêm primeiro os trabalhos citados na resposta anterior (pelo link ou
+  pelo título) e o assunto da última pergunta que tinha um; com assunto novo, eles vêm depois do que casa com a pergunta inteira.
+  Alternar os dois foi testado e descartado: ao mudar de assunto, 2 dos 5 resumos eram do assunto velho.
+- "Sem assunto próprio" sai da lista `VAZIAS`: palavra de conversa que faltar nela conta como assunto. É ali que se corrige.
+- Em aberto: um assunto que aparece apenas no texto do resumo não é achado; a escolha usa só os metadados.
 - **Lição:** medir o prompt inteiro, com orientadores e contagens. A primeira medição, sem eles, dava 24 mil e escondia o estouro.
 - Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · Ciclo novo da CAPES
+
+- **2021–2024 é o último ciclo de produção intelectual e de teses nos dados abertos** (conferido no portal em 24/12/2026). O
+  ano-base 2025 já foi declarado, mas não foi publicado; no ciclo anterior, o conjunto só entrou no portal no terceiro ano.
+- **O coletor não perceberia o ciclo seguinte**, porque o nome do pacote muda e `CONJUNTOS` é fixo. Agora a coleta mensal lista
+  os conjuntos do portal (um pedido, 17 KB) e termina com erro se houver um ano mais novo em alguma das quatro famílias
+  coletadas. Continua falhando todo mês até o conjunto entrar em `CONJUNTOS`: é de propósito, é o lembrete.
+- Quando ele entrar, `quadrienio` (`indice-producao.mjs`), `QUADRIENIOS` (`indice-conferir-producao.mjs`) e a frase de
+  comparação (`producao-indicadores.ts`) também supõem os dois ciclos atuais.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · Produção da CAPES na lista de trabalhos do dossiê
+
+- **Pedido do dono:** a produção declarada aparece também em "Trabalhos e elementos associados", na mesma lista e por ano, com o
+  selo "Adicional · CAPES" e borda tracejada (`TrabalhosComCapes.tsx`). O filtro de coleção ganhou "Só o repositório" e "Só a
+  produção adicional". Vale onde já havia a janela da CAPES: orientador, e pessoa que orientou. Usa a mesma consulta e o mesmo cache.
+- As outras abas e os indicadores continuam só com o repositório, e a tela diz isso. Coleção e "Somente com resumo" escondem as
+  obras da CAPES, que não têm nenhum dos dois.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · O que há no RI além de teses, dissertações e TCCs
+
+- **Levantamento pela API REST** (`/rest/communities`, `/rest/collections`), sem baixar arquivo. Especialização (handle 193375): 33
+  coleções, 2.697 itens visíveis. Acervos (handle 1): 3.817 coleções, 86.984 itens. Nenhuma coleção de Acervos é coletada como tal.
+- **Faltavam trabalhos das coleções que o Sabemos já cobre** (105 de especialização e muitos TCCs e teses); ver a seção seguinte.
+- **Vale acrescentar, por ordem:** iniciação científica (cerca de 7 mil trabalhos, 2020 a 2026, com autor, orientador e resumo de
+  1.900 caracteres em mediana; o arquivo é vídeo, não PDF); anais de gestão universitária (4.509) e ENSUS (1.846), com autor e resumo.
+- **Não vale:** imagens, vídeos e corpus de Libras (cerca de 32 mil) e atos administrativos (cerca de 21 mil). As teses da coleção
+  de intérprete de Libras são de outras universidades (UFSCar, UnB, UFG...), e as revistas já estão no OJS e, em parte, no OpenAlex.
+- Lição: as bases `.json.gz` sozinhas não são o Sabemos. Comparar com o RI sem aplicar os lotes de `coletas/` dava 199 faltas em vez
+  de 105. Usar `aplicar_coletas(bases, lotes_existentes())`.
+
+## 2026-12-24 · Trabalhos que faltavam nas coleções já cobertas
+
+- **2.034 trabalhos novos (2.100 registros, porque um trabalho pode estar em duas coleções) em dois lotes** (`coletas/2026-12-25T02*`): 1.092 TCCs de graduação, 95 de especialização, 637 dissertações e
+  276 teses; 2.050 com PDF. A base foi de 95.124 para 97.224 registros. Nenhum registro anterior mudou. Para repetir:
+  `python coleta/completar_ufsc.py` (cerca de 5 minutos; `--simular` não grava).
+- **Causa principal: a janela por data.** O item que o índice OAI passa a expor depois, com data antiga, nunca mais é visto.
+- **Causa secundária: a lista do OAI esconde itens** que ele mesmo entrega pelo handle, inclusive na consulta por data. Eram 30, e só a
+  API REST os lista. No REST, percorrer até `numberItems`: a página vem curta quando há item restrito, e parar nela perde o resto.
+- **A contagem do RI superestima a falta.** De 7.300 itens fora da base, 798 eram o mesmo trabalho depositado duas vezes. O critério é
+  mesmo título e autor parecido (ordem invertida, erro de digitação); título sozinho juntaria dezenas de "Relatório de estágio".
+- **Duas regras corrigidas também na coleta semanal:** coleção de portarias, editais e regimentos só aceita o que se declara TCC; e a
+  coleção-depósito só aceita nota de defesa que cite a UFSC, senão uma tese da USP ou da UFRGS virava do programa homônimo daqui.
+- **Em aberto: cerca de 4.075 teses e dissertações antigas da UFSC** nas coleções "Teses e dissertações do Centro ...". A nota diz só o
+  centro, sem o programa, e o Sabemos se organiza por programa. Entrar exige decidir como mostrá-las.
+- O `IdDoesNotExist` do Sickle não herda de `OAIError`: capturar só o segundo derruba a passada.
+- Dependências, tabelas e migrations novas: nenhuma. O índice do Supabase só recebe os registros quando for reconstruído.
+
+## 2026-12-25 · Iniciação científica e eventos num catálogo à parte (ADR 008)
+
+- **15.448 registros novos em `coletas/extra/`:** 7.208 de iniciação científica (90 coleções) e 8.240 de 14 eventos. Os números do
+  acervo não mudaram (97.224), nem o catálogo de busca principal, que o índice no Supabase espelha.
+- **Na seleção, `cursosTcc` guarda tudo o que não é pós-graduação.** Quem mostra "TCC" na tela precisa excluir `ehColecaoExtra(nome)`.
+  Lição: os testes passavam e a tela chamava o ENSUS de TCC no dossiê e no Dashboard; só apareceu abrindo o app.
+- **O manifesto usa a chave `extra/…`, e não `coletas/extra/…`:** `idade-indice.ts` compara todo nome que começa por `coletas/`, e o
+  índice passaria a parecer de outra versão.
+- **A prévia das coleções tem teto de 128 KB (teste) e está em 126 KB.** Listar a coleção de cada edição estourava (757
+  identificadores); a coleção guarda só a comunidade ou o evento de origem. A próxima leva de coleções vai exigir rever o teto.
+- **Metadado de evento é irregular:** o ano vem como "08-09" ou "1022" (vale o do nome da edição), e cerca de 1.200 registros traziam
+  todas as palavras-chave num campo só, separadas por vírgula ou ponto (`separar_palavras`).
+- **`/rest/communities` lista só 195 comunidades.** Para achar as demais, partir do handle e descer por `expand=subCommunities,collections`.
+- Etiqueta longa ao lado do nome espreme o nome no celular: o catálogo foi para a linha das contagens.
+- **UFSCão e MCP leem os tipos novos por tabelas próprias no índice** (`indice/extras.sql`: `trabalho_extra`, `trabalho_extra_pessoa`,
+  duas views em `consulta` e `panorama_extras`). O que conta a partir de `registro` não mudou. Com os 15.448 registros num Postgres
+  local, a busca de tema levou de 18 a 754 ms, dentro dos 3 s do papel anônimo.
+- **Quem cria essas tabelas é a própria carga, na mesma transação.** Aplicar o SQL antes dos dados deixaria a view vazia no dicionário,
+  e o modelo responderia "zero" com cara de certo. Até a carga rodar, o app recebe 404 e a resposta não fala dos tipos novos.
+- **Palavra-chave dos extras vem sem acento e o dicionário `portuguese` não tira acento:** `panorama_extras` procura os termos nas duas
+  formas. Sem isso, "gestão universitária" não casava com "gestao universitaria".
+- **O catálogo que o UFSCão usa para abrir citações não tem os extras** (ficam em `busca-extra-*`). Sem tratamento, clicar em `[n]` levava
+  ao site da UFSC em vez do dossiê; agora a própria fonte diz a coleção (`abrirFonte`). Lição: citação nova pede clicar nela na tela.
+- Os testes de SQL no PGlite conseguem rodar o `schema.sql` inteiro: criar antes o schema `extensions` e os papéis `anon`,
+  `authenticated` e `service_role`.
+- Tabelas novas: duas (`trabalho_extra`, `trabalho_extra_pessoa`), criadas pela carga do índice. Dependências novas: nenhuma.

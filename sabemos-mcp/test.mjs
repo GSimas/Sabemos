@@ -3,7 +3,7 @@
  * um teste que a dispensasse não checaria nada: `node test.mjs`.
  */
 import assert from 'node:assert/strict';
-import { contarAcervo, panoramaTematico, obrasDoTema, resumosDasObras, consultar, dicionario, pessoaNoIndice } from './indice.mjs';
+import { contarAcervo, panoramaTematico, panoramaExtras, obrasDoTema, resumosDasObras, consultar, dicionario, pessoaNoIndice } from './indice.mjs';
 
 const TEMA = [['gestão do conhecimento']];
 
@@ -19,6 +19,10 @@ assert.equal(p.busca_por_significado, false, 'vetor não deveria entrar daqui');
 // D2: a amostra é recorte, não total — quem soma a amostra erra a conta.
 assert.ok(p.obras >= p.amostra.length, 'amostra maior que o conjunto');
 assert.ok(p.amostra.every((o) => o.documento_id && o.titulo), 'obra da amostra sem id ou título');
+
+const x = await panoramaExtras(TEMA, { amostra: 3 });
+assert.ok(x.trabalhos > 0 && x.amostra.length <= 3, 'iniciação científica e eventos sem resultado, ou amostra maior que o pedido');
+assert.equal(x.por_tipo.reduce((n, [, q]) => n + q, 0), x.trabalhos, 'os tipos não somam o total dos extras');
 
 const lista = await obrasDoTema(TEMA, { teto: 5 });
 assert.ok(lista.ids.length <= 5, 'teto ignorado');

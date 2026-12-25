@@ -80,6 +80,8 @@ export function PanoramaAcervo({ aoNavegar }: { aoNavegar: () => void }) {
   }
 
   const p = data.panorama;
+  // Catálogo à parte (ADR 008): o panorama conta só teses, dissertações e TCCs.
+  const extras = data.colecoes.filter((c) => c.tipo === 'extra');
   const periodo = p.inicio !== null && p.fim !== null ? `${p.inicio}–${p.fim}` : 'não informado';
   const contexto = {
     fonte: 'Repositório Institucional da UFSC (recorte local do Sabemos)',
@@ -125,6 +127,10 @@ export function PanoramaAcervo({ aoNavegar }: { aoNavegar: () => void }) {
         <Info size={13} className="mt-px shrink-0" aria-hidden /><span>As mesmas pessoas podem aparecer sob grafias diferentes: a contagem reproduz os metadados do
         repositório, sem unificar nomes. Ela não mede produtividade nem vínculo institucional atual.</span>
       </p>
+      {extras.length > 0 && <p className="flex gap-1.5 text-xs text-slate-400">
+        <Info size={13} className="mt-px shrink-0" aria-hidden /><span>Fora destes números, o Sabemos tem mais {n(extras.reduce((t, c) => t + c.total, 0))} registros
+        de iniciação científica e de trabalhos de evento, em {n(extras.length)} coleções próprias. Eles aparecem na busca e só entram numa análise quando você os escolhe.</span>
+      </p>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

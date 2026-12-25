@@ -4,6 +4,7 @@
  */
 import type { Documento } from '@/types';
 import { carregarJsonGz } from './data-loader';
+import { ehNivelExtra } from './entities';
 import { carregarManifestoColecoes } from './collection-loader';
 
 /** Papel 0 = orientador, 1 = coorientador. */
@@ -73,7 +74,7 @@ export function orientacoesDe(indice: IndiceOrientacoes, pessoa: string): Orient
 
 /**
  * O mesmo formato do índice, só com as coleções carregadas e só para `pessoa`.
- * Espelha `scripts/orientacoes-index.mjs`; vale enquanto o índice do acervo baixa ou se ele falhar.
+ * Espelha `scripts/orientacoes-index.mjs`, que não tem iniciação científica; vale enquanto o índice do acervo baixa ou se ele falhar.
  */
 export function orientacoesLocais(docs: readonly Documento[], pessoa: string): IndiceOrientacoes {
   const colecoes: string[] = [];
@@ -84,6 +85,7 @@ export function orientacoesLocais(docs: readonly Documento[], pessoa: string): I
     return i >= 0 ? i : lista.push(valor) - 1;
   };
   for (const d of pessoa ? docs : []) {
+    if (ehNivelExtra(d.nivel_academico)) continue;
     const orientador = d.orientador.trim();
     const coorientadores = new Set(d.co_orientadores.map((c) => c.trim()));
     coorientadores.delete(orientador);

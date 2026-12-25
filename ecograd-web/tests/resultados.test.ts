@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compararColecoes, filtrarTrabalhos, fonteSegura, intervaloComum, orientandos, periodoTexto, referenciaDocumento, relacionados, resolverDocumento, resumoRegistros } from '../src/lib/resultados';
+import { filtrarComAdicionais, SO_ADICIONAIS, SO_REPOSITORIO, compararColecoes, filtrarTrabalhos, fonteSegura, intervaloComum, orientandos, periodoTexto, referenciaDocumento, relacionados, resolverDocumento, resumoRegistros } from '../src/lib/resultados';
 import type { Documento } from '../src/types';
 const doc = (p: Partial<Documento>): Documento => ({ titulo: 'Um trabalho', nivel_academico: 'Outros', autores: [], orientador: '', co_orientadores: [], palavras_chave: [], macrotema: '', resumo: '', programa_origem: 'A', url: '', ano: null, ...p });
 const docs = [
@@ -41,6 +41,17 @@ test('work search covers title, author, advisor, keyword and abstract, with conj
   assert.equal(filtrarTrabalhos(docs, { ...all, busca: 'tardio', colecao: 'B', comResumo: true })[0], docs[3]);
   assert.equal(filtrarTrabalhos(docs, { ...all, busca: 'saude', colecao: 'B', comResumo: true }).length, 0);
   assert.equal(docs[0].ano, 2010); // sorting must not mutate scientific input
+});
+test('obras adicionais entram por ano, respondem à busca e à origem, e somem com coleção ou resumo', () => {
+  const all = { busca: '', colecao: '', comResumo: false };
+  const obras = [{ ano: 2023, titulo: 'Artigo', texto: 'Artigo Revista João' }, { ano: 2010, titulo: 'Capítulo', texto: 'Capítulo' }];
+  const titulos = (f: Partial<typeof all>) => filtrarComAdicionais(docs, obras, { ...all, ...f }).map((d) => d.titulo);
+  assert.deepEqual(titulos({}), ['Recente', 'Artigo', 'Outro', 'Mesmo título', 'Capítulo', 'Mesmo título', 'Sem ano']);
+  assert.deepEqual(titulos({ busca: 'joao' }), ['Artigo', 'Mesmo título']);
+  assert.deepEqual(titulos({ colecao: SO_ADICIONAIS }), ['Artigo', 'Capítulo']);
+  assert.equal(titulos({ colecao: SO_REPOSITORIO }).length, 5);
+  assert.equal(titulos({ colecao: 'B' }).length, 3);
+  assert.equal(titulos({ comResumo: true }).length, 3);
 });
 test('related people and terms count at most once per record without changing raw metadata', () => {
   assert.deepEqual(relacionados(docs, 'Palavra-chave'), [['Saúde', 2]]);

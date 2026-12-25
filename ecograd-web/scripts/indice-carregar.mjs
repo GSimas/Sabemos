@@ -20,7 +20,7 @@
  * Os índices GIN caem antes e voltam depois: construí-los durante o COPY custa
  * várias vezes mais do que construí-los de uma vez sobre a tabela pronta.
  */
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,6 +48,9 @@ const TABELAS = [
   // ADR 004: saem de `npm run indice:enriquecer`, que roda antes da derivação.
   ['pessoa_fusao', 'pessoa_fusao.csv', '(grafia, canonico, metodo)'],
   ['rede_metrica', 'rede_metrica.csv', '(escopo, colecao, tipo, rotulo, grau_absoluto, grau, intermediacao, proximidade, agrupamento, comunidade, ranking, nos_na_rede)'],
+  // ADR 008: iniciação científica e eventos. `extras.sql` cria as duas nesta mesma carga.
+  ['trabalho_extra', 'trabalho_extra.csv', '(id, titulo, resumo, resumo_utilizavel, tipo, colecao, ano, palavras_chave, url)'],
+  ['trabalho_extra_pessoa', 'trabalho_extra_pessoa.csv', '(trabalho_id, ordem, nome, papel)'],
   ['indice_meta', 'indice_meta.csv', '(id, base_version, sha256_pos, sha256_tcc, sha256_lotes, gerado_em, registros, documentos)'],
 ];
 
@@ -182,6 +185,8 @@ try {
   // metade das tabelas da versão nova responderia contagem errada com cara de
   // resposta certa, que é o pior defeito possível neste projeto.
   await cliente.query('begin');
+  // Dentro da transação: as views só aparecem no dicionário do UFSCão já com os dados.
+  await cliente.query(readFileSync(join(origem, '..', 'indice', 'extras.sql'), 'utf8'));
 
   // Os vetores sobrevivem à recarga.
   //

@@ -141,7 +141,11 @@ export async function carregarBasePPG(
   return normalizarDocumentos(await carregarColecoes('ppg', programasSelecionados, manifest ?? await carregarManifestoColecoes(signal), signal, progress));
 }
 
-/** Carrega e filtra a base de TCCs pelos cursos escolhidos. */
+/** As coleções de `nomes` que são do catálogo extra (iniciação científica e eventos). */
+export const nomesExtras = (nomes: readonly string[], manifest: CollectionManifest) =>
+  nomes.filter((n) => manifest.collections.extra?.some((e) => e.nome === n));
+
+/** Carrega os TCCs dos cursos escolhidos e, na mesma lista da seleção, as coleções do catálogo extra. */
 export async function carregarBaseTCC(
   cursosSelecionados: readonly string[],
   signal?: AbortSignal,
@@ -149,5 +153,12 @@ export async function carregarBaseTCC(
   progress?: ProgressoColecoes,
 ): Promise<Documento[]> {
   if (cursosSelecionados.length === 0) return [];
-  return normalizarDocumentos(await carregarColecoes('tcc', cursosSelecionados, manifest ?? await carregarManifestoColecoes(signal), signal, progress));
+  const m = manifest ?? await carregarManifestoColecoes(signal);
+  const extras = nomesExtras(cursosSelecionados, m);
+  const cursos = cursosSelecionados.filter((n) => !extras.includes(n));
+  // Um catálogo por vez: a posição de cada registro só é única dentro da base dele.
+  const parte = cursos.length / cursosSelecionados.length;
+  const doTcc = cursos.length ? await carregarColecoes('tcc', cursos, m, signal, (t, f) => progress?.(t, parte * f)) : [];
+  const dosExtras = extras.length ? await carregarColecoes('extra', extras, m, signal, (t, f) => progress?.(t, parte + (1 - parte) * f)) : [];
+  return normalizarDocumentos([...doTcc, ...dosExtras]);
 }

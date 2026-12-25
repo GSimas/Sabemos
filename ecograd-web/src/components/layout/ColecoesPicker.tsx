@@ -5,7 +5,7 @@ const numero = (n: number) => NUMERO.format(n);
 export function EvidenciaColecao({ nome, specs, tipo }: { nome: string; specs: string[]; tipo: string }) {
   const vinculo = vinculoDocumentado(nome, specs, tipo);
   return <div className="space-y-2 text-xs text-slate-300">
-    <p className="font-medium">{tipo === 'tcc' ? 'CAPES: não se aplica à coleção de TCCs; não se atribui nota de programa a esses trabalhos.' : vinculo ? `Vínculo documentado · CAPES ${vinculo.codigo} · ${vinculo.modalidade}` : 'CAPES: vínculo não verificado. Nenhuma nota atribuída à coleção.'}</p>
+    <p className="font-medium">{tipo === 'extra' ? 'CAPES: não se aplica a iniciação científica nem a trabalhos de evento. Esta coleção fica fora dos números do acervo.' : tipo === 'tcc' ? 'CAPES: não se aplica à coleção de TCCs; não se atribui nota de programa a esses trabalhos.' : vinculo ? `Vínculo documentado · CAPES ${vinculo.codigo} · ${vinculo.modalidade}` : 'CAPES: vínculo não verificado. Nenhuma nota atribuída à coleção.'}</p>
     {vinculo && <details><summary className="cursor-pointer py-2 text-eco-accent">Evidências do vínculo CAPES</summary><p>{vinculo.criterio}</p><p className="my-2">Verificação documental: {vinculo.verificadoEm}. A nota e a situação são consultadas separadamente na CAPES.</p><ul className="space-y-2">{vinculo.fontes.map((f) => <li key={f.url}><a href={f.url} target="_blank" rel="noopener noreferrer" className="underline">{f.titulo} ↗</a></li>)}</ul></details>}
   </div>;
 }

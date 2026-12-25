@@ -9,6 +9,7 @@ import { extrairMemesCompletos } from '@/lib/memetics';
 import { chaveBusca } from '@/lib/utils';
 import { useSabemosStore } from '@/stores/useSabemosStore';
 import type { ColecaoCobertura } from '@/lib/colecoes';
+import type { Catalogo } from '@/lib/collection-loader';
 import type { TipoBusca } from '@/types';
 
 /**
@@ -18,7 +19,7 @@ import type { TipoBusca } from '@/types';
  * dossiê, é o que se baixa. O que ela precisa é do catálogo de origem.
  */
 export type AlvoDoAcervo =
-  | { tipo: 'Coleção'; nome: string; catalogo?: 'ppg' | 'tcc' }
+  | { tipo: 'Coleção'; nome: string; catalogo?: Catalogo }
   /** Termo de nuvem de palavras: o tipo é descoberto no índice, não informado. */
   | { tipo: 'Termo'; nome: string; catalogo?: undefined }
   | { tipo: TipoBusca; nome: string; catalogo?: undefined };

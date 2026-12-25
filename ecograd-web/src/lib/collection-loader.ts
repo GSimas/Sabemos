@@ -18,9 +18,16 @@ export async function descomprimirGzip(bytes: Uint8Array<ArrayBuffer>): Promise<
 export interface CollectionFile {
   nome: string; path: string; sha256: string; bytes: number; total: number;
 }
+/**
+ * `extra` é a iniciação científica e os trabalhos de evento (ADR 008): carregam como as outras coleções, mas não
+ * entram nos números do acervo, nas orientações nem no índice. Na seleção, eles ficam em `cursosTcc`, que reúne
+ * tudo o que não é pós-graduação; os nomes nunca coincidem com os de TCC (o coletor os prefixa).
+ */
+export type Catalogo = 'ppg' | 'tcc' | 'extra';
 export interface CollectionManifest {
   version: string;
-  collections: { schema: 1; ppg: CollectionFile[]; tcc: CollectionFile[] };
+  /** `extra` falta em manifestos anteriores ao catálogo. */
+  collections: { schema: 1; ppg: CollectionFile[]; tcc: CollectionFile[]; extra?: CollectionFile[] };
 }
 const digestPattern = /^[a-f0-9]{64}$/;
 const count = (v: unknown) => Number.isSafeInteger(v) && Number(v) >= 0;
@@ -30,8 +37,8 @@ export function validarManifestoColecoes(value: unknown): CollectionManifest {
   if (!m || typeof m.version !== 'string' || !digestPattern.test(m.version) || m.collections?.schema !== 1) {
     throw new Error('A entrega por coleção está indisponível. Atualize a página ou tente novamente mais tarde.');
   }
-  for (const tipo of ['ppg', 'tcc'] as const) {
-    const entries = m.collections[tipo];
+  for (const tipo of ['ppg', 'tcc', 'extra'] as const) {
+    const entries = m.collections[tipo] ?? (tipo === 'extra' ? [] : undefined);
     if (!Array.isArray(entries) || entries.some(e => !e || typeof e.nome !== 'string' ||
       typeof e.sha256 !== 'string' || !digestPattern.test(e.sha256) || e.path !== `/data/colecao-${e.sha256}.json.gz` ||
       !count(e.bytes) || e.bytes === 0 || !count(e.total)) || new Set(entries.map(e => e.nome)).size !== entries.length) {
@@ -52,12 +59,12 @@ export async function carregarManifestoColecoes(signal?: AbortSignal): Promise<C
 export type ProgressoColecoes = (text: string, fracao: number) => void;
 
 export async function carregarColecoes(
-  tipo: 'ppg' | 'tcc', nomes: readonly string[], manifest: CollectionManifest,
+  tipo: Catalogo, nomes: readonly string[], manifest: CollectionManifest,
   signal?: AbortSignal, progress?: ProgressoColecoes,
 ): Promise<unknown[]> {
   validarManifestoColecoes(manifest);
   const selected = [...new Set(nomes)].map(nome => {
-    const entry = manifest.collections[tipo].find(e => e.nome === nome);
+    const entry = manifest.collections[tipo]?.find(e => e.nome === nome);
     if (!entry) throw new Error(`A coleção “${nome}” não está disponível nesta versão. Atualize a seleção.`);
     return entry;
   });
