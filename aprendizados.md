@@ -1751,3 +1751,11 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   SQL) funcionaram. O 429 não foi exercitado.
 - **`pessoa` não tem teto útil:** "silva" devolve 1.000 linhas e 276 mil caracteres, demais para o contexto de um modelo. O corte
   nas 1.000 não é avisado na resposta. Em aberto.
+
+## 2026-12-24 · Chaves de IA no Worker
+
+- **`DEEPSEEK_API_KEY` e `GEMINI_API_KEY` gravadas no Worker `sabemos`** (corrige a entrada que dizia não haver segredo nenhum).
+  Conferidas em produção com chamada real: a cortesia responde pela DeepSeek e `embedding-consulta` devolve vetor de 768 dimensões.
+- **Decisão: o Gemini fica só na busca por significado.** A DeepSeek não tem API de embeddings (referência lida nesta data), e o
+  vetor da pergunta precisa ser do mesmo modelo dos vetores do índice, o `gemini-embedding-2`. O texto do projeto é todo DeepSeek.
+- `CORTESIA_SAL` segue sem gravar: a cota por IP usa o sal padrão, que está no código. Gravá-lo zera as cotas já contadas. Em aberto.
