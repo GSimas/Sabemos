@@ -70,5 +70,5 @@ jobs:
       - name: Sinalizar falha de coleta
         if: env.FALHOU == '1'
         run: |
-          echo "::error::Algum recurso da CAPES não foi coletado; veja o passo de coleta."
+          echo "::error::Algum recurso da CAPES não foi coletado, ou há um ciclo novo no portal; veja o passo de coleta."
           exit 1

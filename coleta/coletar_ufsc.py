@@ -221,6 +221,9 @@ def registro_dspace(meta, colecao, nivel, handle, arquivos=()):
     }
 
 
+COLECAO_DE_ATOS = re.compile(r'portaria|regimento|edita(l|is)\b|\bDCS\b', re.I)
+
+
 def registros_do_item(meta, specs, nomes_sets, catalogo, handle, arquivos=()):
     """Um registro por coleção de teses, dissertações ou TCCs em que o item está, como na base atual."""
     tipos, saida = meta.get('type', []), []
@@ -230,12 +233,17 @@ def registros_do_item(meta, specs, nomes_sets, catalogo, handle, arquivos=()):
             continue
         tipo, nome = colecao
         if nome is None:
-            notas = [d for d in meta.get('description', []) if re.match(r'\s*(tese|disserta)', d, re.I)]
+            # A coleção-depósito guarda também teses de outras universidades, com programas de mesmo nome.
+            notas = [d for d in meta.get('description', []) if re.match(r'\s*(tese|disserta)', d, re.I)
+                     and 'universidade federal de santa catarina' in chave(d)]
             nome = catalogo.colecao_pela_nota(' '.join(notas), 'ppg') if notas else None
             if not nome:
                 continue
         nivel = classificar_nivel(tipos, colecao_tcc=nome) if tipo == 'tcc' else classificar_nivel(tipos)
         if tipo == 'ppg' and nivel not in (TESE, DISSERTACAO):
+            continue
+        # Coleção de atos que entrou no mapa por um TCC arquivado nela: só o que se declara TCC é trabalho.
+        if tipo == 'tcc' and COLECAO_DE_ATOS.search(nome) and classificar_nivel(tipos) not in (TCC_GRADUACAO, TCC_ESPECIALIZACAO):
             continue
         saida.append((tipo, registro_dspace(meta, nome, nivel, handle, arquivos)))
     return saida

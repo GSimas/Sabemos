@@ -314,5 +314,45 @@ class ColetaDePontaAPonta(unittest.TestCase):
         self.assertFalse((self.pasta / 'estado.json').exists())
 
 
+class CicloNovo(unittest.TestCase):
+    ATUAIS = [{'name': '2021-a-2024-producao-intelectual-de-pos', 'title': '[2021 a 2024] Produção Intelectual'},
+              {'name': '2017-2020-catalogo-de-teses-e-dissertacoes-da-capes', 'title': '[2017 a 2020] Catálogo de Teses e Dissertações'},
+              {'name': '2023-a-2025-contratos', 'title': '[2023 a 2025] Contratos realizados pela CAPES'}]
+
+    def lista(self, *extras, count=None):
+        r = [*self.ATUAIS, *extras]
+        return Sessao([Resposta(json_={'success': True, 'result': {'count': count or len(r), 'results': r}})])
+
+    def test_so_producao_e_teses_de_ano_posterior(self):
+        self.assertEqual(c.ciclos_novos(self.lista()), [])
+        producao = {'name': '2025-producao-intelectual', 'title': '[2025] Produção Intelectual'}
+        # Nome antigo com título novo também conta: a CAPES já fez isso com os discentes.
+        teses = {'name': 'catalogo-de-teses', 'title': '[2025 a 2028] Catálogo de Teses e Dissertações'}
+        novos = c.ciclos_novos(self.lista(producao, teses))
+        self.assertEqual([n.split('(')[-1] for n in novos], ['2025-producao-intelectual)', 'catalogo-de-teses)'])
+
+    def test_cada_familia_tem_o_seu_ultimo_ano(self):
+        titulos = ['Produção Intelectual de Programas', 'Autor da Produção Intelectual', 'Catálogo de Teses e Dissertações',
+                   'Detalhes da Produção Intelectual Bibliográfica', 'Detalhes da Produção Intelectual Técnica']
+        pacotes = [{'name': f'p{i}', 'title': f'[2025 a 2028] {t}'} for i, t in enumerate(titulos)]
+        achados = lambda: [n[-3:-1] for n in c.ciclos_novos(self.lista(*pacotes))]
+        self.assertEqual(achados(), ['p0', 'p1', 'p2', 'p3'])
+        # Cadastrada a produção, os outros continuam avisando.
+        with mock.patch.dict(c.CONJUNTOS, {'producao-2025a2028': ('p0', '')}):
+            self.assertEqual(achados(), ['p1', 'p2', 'p3'])
+
+    def test_lista_incompleta_nao_passa_por_nada_novo(self):
+        with self.assertRaises(RuntimeError):
+            c.ciclos_novos(self.lista(count=1500))
+
+    def test_ciclo_novo_faz_a_execucao_falhar_e_somente_nao_procura(self):
+        with mock.patch.object(c, 'coletar', side_effect=lambda *a, **k: ([], [], [])), mock.patch.object(c, 'sessao'):
+            with mock.patch.object(c, 'ciclos_novos', return_value=['X']) as procura:
+                self.assertEqual((c.main([]), procura.call_count), (1, 1))
+                self.assertEqual((c.main(['--somente', 'teses-2021a2024']), procura.call_count), (0, 1))
+            with mock.patch.object(c, 'ciclos_novos', return_value=[]):
+                self.assertEqual(c.main([]), 0)
+
+
 if __name__ == '__main__':
     unittest.main()
