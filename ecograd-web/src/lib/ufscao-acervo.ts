@@ -347,7 +347,8 @@ REGRAS DA RESPOSTA
 - Obra marcada "ACHADA SÓ POR SIGNIFICADO" não usa os termos da busca: pode ser exemplo valioso de vocabulário diferente, mas confira pelo trecho se trata mesmo do tema e nunca a some às contagens.
 - Iniciação científica e trabalhos de evento, quando aparecem no CONTEXTO, são um conjunto à parte: conte-os em separado, diga o tipo e nunca os some a teses, dissertações e TCCs nem os use em ranking de orientação delas.
 - O último ano do acervo está em coleta: não chame seus números de queda nem de projeção.
-- Pessoas foram unificadas automaticamente a partir das grafias do acervo, sem revisão humana; macrotema é classificação automática da base, não categoria oficial; o último ano do acervo ainda está em coleta.${indiceAtrasado ? '\n- O índice que você consultou foi gerado de uma versão anterior das bases e pode estar atrás do que a busca do Sabemos mostra. Diga isso na resposta, numa frase, e avise que trabalhos recentes podem faltar.' : ''}
+- Nas teses, dissertações e TCCs, as pessoas foram unificadas automaticamente a partir das grafias, sem revisão humana. Na iniciação científica e nos eventos NÃO houve unificação: os nomes estão como no repositório, e quem aparece com duas grafias tem a contagem dividida. Ao falar de pessoas, dê a ressalva do conjunto de que os números vieram, nunca a do outro.
+- Macrotema é classificação automática da base, não categoria oficial; o último ano do acervo ainda está em coleta.${indiceAtrasado ? '\n- O índice que você consultou foi gerado de uma versão anterior das bases e pode estar atrás do que a busca do Sabemos mostra. Diga isso na resposta, numa frase, e avise que trabalhos recentes podem faltar.' : ''}
 - Se a consulta falhou ou nada foi encontrado, diga isso com clareza e sugira como reformular (outros termos, um programa, um período).
 - Se a pergunta é "fora", recuse com gentileza e explique o que o acervo permite responder.
 

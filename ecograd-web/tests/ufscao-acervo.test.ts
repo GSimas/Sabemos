@@ -94,6 +94,7 @@ test('iniciacao cientifica e eventos entram num bloco a parte, com citacoes que 
   assert.match(mensagem, /Obras encontradas: 51 \(57 registros\)/, 'o total das teses nao muda');
   assert.match(mensagem, /À PARTE[\s\S]*NUNCA os some[\s\S]*Trabalhos encontrados: 9;[\s\S]*\[3\] Jovens empreendedoras/);
   assert.match(sistema, /nunca os some a teses/);
+  assert.match(sistema, /iniciação científica e nos eventos NÃO houve unificação/);
   assert.deepEqual(fontesDaAmostra(panorama, extras).map((f) => [f.numero, f.documentoId]), [[1, 'a'], [2, 'b'], [3, 'extra:7']]);
   const responder = (x: Parameters<typeof promptResposta>[8]) => promptResposta('tema?', tema, null, null, panorama, null, [], false, x).mensagem;
   assert.match(responder({ trabalhos: 0, amostra: null, falhou: true }), /não respondeu[\s\S]*não diga que não existem/);
