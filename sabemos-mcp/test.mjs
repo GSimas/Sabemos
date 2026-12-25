@@ -3,7 +3,7 @@
  * um teste que a dispensasse não checaria nada: `node test.mjs`.
  */
 import assert from 'node:assert/strict';
-import { contarAcervo, panoramaTematico, obrasDoTema, resumosDasObras, consultar, dicionario } from './indice.mjs';
+import { contarAcervo, panoramaTematico, obrasDoTema, resumosDasObras, consultar, dicionario, pessoaNoIndice } from './indice.mjs';
 
 const TEMA = [['gestão do conhecimento']];
 
@@ -27,6 +27,18 @@ assert.ok(lista.com_resumo <= lista.obras, 'com resumo passou do total');
 const resumos = await resumosDasObras(lista.ids.slice(0, 2));
 assert.equal(resumos.length, Math.min(2, lista.ids.length), 'faltou resumo pedido');
 assert.ok(resumos.every((o) => o.resumo?.length), 'resumo vazio numa obra listada como legível');
+
+// O banco corta em 3.000 caracteres; aqui o resumo longo tem de vir inteiro, e na ordem pedida.
+const cem = (await obrasDoTema(TEMA, { teto: 100 })).ids;
+const lidos = await resumosDasObras(cem);
+assert.deepEqual(lidos.map((o) => o.documento_id), cem, 'ordem dos ids perdida');
+assert.ok(lidos.some((o) => o.resumo.length > 3000), 'nenhum resumo passou do corte do banco');
+
+const silvas = await pessoaNoIndice('silva', 10);
+assert.equal(silvas.pessoas.length, 10);
+assert.ok(silvas.lista_cortada && silvas.aviso, 'corte da lista de pessoas sem aviso');
+const ninguem = await pessoaNoIndice('zzxxqq');
+assert.deepEqual(ninguem, { lista_cortada: false, pessoas: [] });
 
 const q = await consultar('select count(*) as n from obras', 1);
 assert.ok(Number(q.linhas[0].n) > 0, 'consulta SQL não contou obra nenhuma');

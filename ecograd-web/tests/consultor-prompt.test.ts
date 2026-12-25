@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_CATALOGO, promptConsultor, selecionarCatalogo, selecionarDocentes, type DossieConsultor, type ItemCatalogo } from '../src/lib/consultor-prompt';
+import { LIMITE_PEDIDO_CORTESIA } from '../src/lib/ia-contexto';
+import { MAX_CATALOGO, MAX_RESUMOS_CORTESIA, promptConsultor, selecionarCatalogo, selecionarDocentes, selecionarResumos, type DossieConsultor, type ItemCatalogo } from '../src/lib/consultor-prompt';
 
 const item = (i: number, extra: Partial<ItemCatalogo> = {}): ItemCatalogo => ({
   titulo: `Trabalho ${i}`, autores: [`Autor ${i}`], orientador: `Orientador ${i}`,
@@ -26,6 +27,12 @@ test('pergunta sem termos úteis vira amostra espaçada, não os primeiros do ca
   assert.equal(s.relevantes, 0);
   assert.equal(s.itens.length, MAX_CATALOGO);
   assert.notDeepEqual(s.itens.slice(0, 3).map((i) => i.titulo), catalogo.slice(0, 3).map((i) => i.titulo));
+});
+
+test('pontuação e palavras do pedido não atrapalham o assunto', () => {
+  const s = selecionarCatalogo([...catalogo, item(903, { titulo: 'Resultados de pesquisas diversas' })], 'Faça um resumo dos achados das pesquisas sobre (saúde)?');
+  assert.equal(s.relevantes, 1);
+  assert.equal(s.itens[0].titulo, 'Governança de dados na saúde');
 });
 
 test('catálogo menor que o teto vai inteiro', () => {
@@ -57,4 +64,40 @@ test('o prompt declara que é seleção, não a base inteira, e encolhe de verda
   assert.match(texto, /Não conclua que um trabalho ausente não existe/);
   // O dossiê antigo levava 1.500 trabalhos e todos os orientadores em toda mensagem.
   assert.ok(texto.length < 25000, `prompt com ${texto.length} caracteres`);
+});
+
+test('o resumo do que casa com a pergunta vai junto, e o prompt não diz que ficou sem', () => {
+  const comResumo = catalogo.map((c, i) => ({ ...c, resumo: `Resumo de ${c.titulo}, número ${i}. ${'Texto do resumo. '.repeat(100)}` }));
+  const dossie: DossieConsultor = {
+    nomePrograma: 'Programa X', totalDocumentos: 902, lideresVolume: [], pontesInterdisciplinares: [], principaisConceitos: [], docentes: [], catalogo: comResumo,
+  };
+  const texto = promptConsultor(dossie, 'quais os achados sobre governança de dados na saúde?', 0, true);
+  const secao = texto.slice(texto.indexOf('--- RESUMOS ('));
+  assert.ok(secao.indexOf('Resumo de Governança de dados na saúde') > 0, 'faltou o resumo do trabalho perguntado');
+  assert.ok(secao.indexOf('Resumo de Governança') < secao.indexOf('Resumo de Cidades'), 'a ordem é a da relevância');
+  assert.ok(secao.length < MAX_RESUMOS_CORTESIA + 1500, `resumos com ${secao.length} caracteres`);
+  assert.doesNotMatch(texto, /Não recebeu resumos/);
+  assert.match(promptConsultor({ ...dossie, catalogo }, 'governança'), /Nenhum dos trabalhos listados tem resumo/);
+});
+
+test('resumos: teto respeitado, repetido uma vez só, longo cortado com aviso e dado cercado', () => {
+  const r = selecionarResumos([item(1, { resumo: 'a'.repeat(5000) }), item(2), item(3, { resumo: 'b'.repeat(300) }), item(4, { resumo: 'b'.repeat(300) }), item(5, { resumo: 'c'.repeat(900) })], 4000);
+  assert.deepEqual(r.map((x) => x.titulo), ['Trabalho 1', 'Trabalho 3']);
+  assert.match(r[0].resumo, /\[resumo cortado aqui por tamanho\]$/);
+  assert.ok(r.reduce((n, x) => n + x.resumo.length, 0) <= 4000);
+});
+
+test('cortesia: recorte grande com conversa cheia cabe no teto, e quem cede são os resumos', () => {
+  const temas = [...Array.from({ length: 40 }, (_, i) => `Tema de nome comprido número ${i}`), 'Contabilidade'];
+  const dossie: DossieConsultor = {
+    nomePrograma: 'Programa X', totalDocumentos: 902, lideresVolume: [], pontesInterdisciplinares: [], principaisConceitos: [],
+    docentes: Array.from({ length: 300 }, (_, i) => ({ nome: `Docente ${i}`, total: i, temas })),
+    catalogo: catalogo.map((c) => ({ ...c, titulo: `${c.titulo} ${'com título longo '.repeat(12)}`, resumo: `${c.titulo} ${'texto '.repeat(300)}` })),
+  };
+  const conversa = 38000;
+  const cheio = promptConsultor(dossie, 'governança', 3, true, conversa);
+  assert.ok(cheio.length + conversa <= LIMITE_PEDIDO_CORTESIA, `pedido com ${cheio.length + conversa}`);
+  assert.ok(cheio.length < promptConsultor(dossie, 'governança', 3, true).length, 'conversa longa deixa menos resumos');
+  assert.match(promptConsultor(dossie, 'governança', 3, true, 60000), /Nenhum resumo coube/);
+  assert.match(promptConsultor(dossie, 'quem orienta contabilidade?', 0, true), /temas: Contabilidade, .* e mais 33/);
 });

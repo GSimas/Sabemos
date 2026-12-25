@@ -1,6 +1,6 @@
 {
   "name": "sabemos-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Servidor MCP do acervo acadêmico da UFSC indexado pelo Sabemos: panorama temático, leitura completa de temas e SQL somente leitura sobre 95 mil registros.",
   "type": "module",
   "bin": {

@@ -15,7 +15,8 @@ import { preguicoso } from '@/lib/preguicoso';
 import { LimiteDeErro } from '@/components/ui/LimiteDeErro';
 import { Eraser, Maximize2, Minimize2, Send, Settings, Square, User, X } from 'lucide-react';
 import { Confirmacao } from '@/components/layout/Janela';
-import { MAX_CATALOGO, MAX_CATALOGO_CORTESIA, MAX_DOCENTES } from '@/lib/consultor-prompt';
+import { MAX_CATALOGO, MAX_CATALOGO_CORTESIA, MAX_DOCENTES, MAX_DOCENTES_CORTESIA, MAX_RESUMOS, MAX_RESUMOS_CORTESIA } from '@/lib/consultor-prompt';
+import { resumoUtilizavel } from '@/lib/chat-ferramentas';
 import { Aviso, Expander } from '@/components/ui/primitives';
 import { AnuncioDeResposta } from '@/components/ui/AnuncioDeResposta';
 import { markdownParaHtml } from '@/lib/markdown';
@@ -248,6 +249,7 @@ function PainelConsultor({ onFechar, focarAoMontar, cheia, aoAlternarCheia }: { 
         url: d.url || undefined,
         ano: d.ano,
         nivel: normalizarNivel(d.nivel_academico),
+        resumo: resumoUtilizavel(d) ? d.resumo.trim() : undefined,
       })),
       contagens: contagensDoRecorte(docs),
     };
@@ -287,21 +289,22 @@ function PainelConsultor({ onFechar, focarAoMontar, cheia, aoAlternarCheia }: { 
       </div>
     ) : <>
       <div ref={listaRef} className="min-h-0 flex-1 overflow-y-auto p-4"><div className="space-y-3">
-        <p className="text-xs text-slate-400">Análise de {nomePrograma}. Sugestões baseadas em um recorte de metadados; confirme títulos, fontes e relações antes de usá-las.</p>
+        <p className="text-xs text-slate-400">Análise de {nomePrograma}. Sugestões baseadas em metadados e em parte dos resumos; confirme títulos, fontes e relações antes de usá-las.</p>
         {/* Transparência de uso de IA (ISO/IEC 42001): quem conversa precisa saber que
             conversa com um modelo, o que ele pode errar e que a decisão continua humana. */}
         <Aviso tipo="aviso">
           <p><strong>O UFSCão é uma inteligência artificial</strong> — não é uma pessoa, nem uma fonte oficial da UFSC. Quem escreve as respostas é o modelo de linguagem do provedor que você configurou.</p>
-          <p className="mt-2">Como toda IA generativa, <strong>ele pode errar</strong>: inventar trabalhos e nomes, atribuir orientação a quem não orientou, errar contas e afirmar com segurança o que não está nos dados. Ele enxerga um recorte parcial de metadados, sem resumo nem texto integral.</p>
+          <p className="mt-2">Como toda IA generativa, <strong>ele pode errar</strong>: inventar trabalhos e nomes, atribuir orientação a quem não orientou, errar contas e afirmar com segurança o que não está nos dados. Ele enxerga um recorte parcial: metadados e o resumo de alguns trabalhos, nunca o texto integral.</p>
           <p className="mt-2">Trate as respostas como pistas de leitura, nunca como decisão sobre orientação, ingresso ou mérito acadêmico: a última palavra é sua, depois de conferir cada título, pessoa e número nas fontes.</p>
         </Aviso>
         <Expander titulo="Contexto enviado ao UFSCão">
           <div className="space-y-2 text-sm text-slate-300">
             <p>Ao enviar, {provedor} recebe até {MAX_MENSAGENS} mensagens recentes, incluindo sua pergunta atual, limitadas a {(ehCortesia(config) ? LIMITE_HISTORICO_CORTESIA : LIMITE_HISTORICO).toLocaleString('pt-BR')} caracteres. Mensagens mais antigas continuam nesta sessão, mas podem ficar fora da solicitação. A mensagem atual admite até {LIMITE_MENSAGEM} caracteres.</p>
             {herdados > 0 && <p>Vão também {herdados === 1 ? 'a última troca' : `as ${herdados} últimas trocas`} da conversa da tela inicial, que respondeu sobre o acervo inteiro — é o que faz a pergunta de seguimento ser entendida aqui. O prompt declara ao modelo que aquelas respostas cobrem outro recorte e que os números e as citações delas não valem para esta.</p>}
-            <p>Catálogo: até {ehCortesia(config) ? MAX_CATALOGO_CORTESIA : MAX_CATALOGO} trabalhos por pergunta, e não os {docs.length.toLocaleString('pt-BR')} registros carregados. Entram primeiro os que casam com a sua pergunta; o que sobra da cota vira amostra espaçada do restante, para o modelo ainda enxergar o conjunto. De cada um vão título, ano, tipo, primeiro autor, orientador, macrotema, até quatro palavras-chave e URL — nunca resumo ou texto integral, notas CAPES, arquivos importados nem rascunhos não enviados.</p>
+            <p>Catálogo: até {ehCortesia(config) ? MAX_CATALOGO_CORTESIA : MAX_CATALOGO} trabalhos por pergunta, e não os {docs.length.toLocaleString('pt-BR')} registros carregados. Entram primeiro os que casam com a sua pergunta; o que sobra da cota vira amostra espaçada do restante, para o modelo ainda enxergar o conjunto. De cada um vão título, ano, tipo, primeiro autor, orientador, macrotema, até quatro palavras-chave e URL.</p>
+            <p>Resumos: os dos primeiros trabalhos dessa lista, até somar {(ehCortesia(config) ? MAX_RESUMOS_CORTESIA : MAX_RESUMOS).toLocaleString('pt-BR')} caracteres{ehCortesia(config) ? ', ou menos se a conversa for longa' : ''}. Os demais vão só com os metadados. Nunca vão texto integral, notas CAPES, arquivos importados nem rascunhos não enviados.</p>
             <p>Contagens do recorte inteiro: registros por ano e tipo, até 30 macrotemas e 40 palavras-chave mais frequentes. É delas que saem os gráficos e os totais.</p>
-            <p>Inclui também perfis de até {MAX_DOCENTES} orientadores, escolhidos pela mesma pergunta entre os {dossie.docentes.length.toLocaleString('pt-BR')} da seleção, mais 10 nomes por grau, 10 por intermediação e 20 conceitos por grau. Centralidade não mede qualidade nem confirma vínculo docente atual. O catálogo pode conter TCCs e registros sobrepostos.</p>
+            <p>Inclui também perfis de até {ehCortesia(config) ? MAX_DOCENTES_CORTESIA : MAX_DOCENTES} orientadores, escolhidos pela mesma pergunta entre os {dossie.docentes.length.toLocaleString('pt-BR')} da seleção, mais 10 nomes por grau, 10 por intermediação e 20 conceitos por grau. Centralidade não mede qualidade nem confirma vínculo docente atual. O catálogo pode conter TCCs e registros sobrepostos.</p>
             <p>Próxima solicitação: até {historicoEnviado([...mensagens, ...(parcial ? [{ role: 'assistant' as const, content: `[Resposta parcial interrompida] ${parcial}` }] : []), ...(entrada.trim() ? [{ role: 'user' as const, content: entrada.trim() }] : [])]).length} mensagens. A seleção do catálogo não é aleatória ou representativa.</p>
             <p>A resposta não tem limite de tempo nem de palavras no Sabemos. Se o provedor parar no teto de saída dele, o pedido continua sozinho até dez vezes, e cada continuação é uma chamada a mais na sua conta.</p>
             <p>A conversa vai direto do navegador para {provedor}, com a sua chave; o Sabemos não recebe nem armazena a solicitação. Repetir não duplica a pergunta e conserva o parcial anterior. Interromper encerra a leitura; o provedor pode concluir uma solicitação já recebida.</p>

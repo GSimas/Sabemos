@@ -156,7 +156,8 @@ curl -s -X POST "$SABEMOS_URL/rest/v1/rpc/resumos_das_obras" … -d '{"ids":["id
 
 Aqui **o vetor não entra**: dizer "li todas as obras do tema" sobre um conjunto que inclui vizinhos
 semânticos seria falso. `teto` vai de 1 a 1.000 (padrão 400) e os ids vêm em ordem de aderência —
-é essa ordem que numera as citações. `resumos_das_obras` corta em 200 ids por chamada sem avisar;
+é essa ordem que numera as citações. `resumos_das_obras` corta em 200 ids por chamada e em 3.000 caracteres por resumo sem avisar (o texto inteiro
+está em `documento.resumo`);
 pagine em 100. Só obra com resumo utilizável volta.
 
 Tema grande pode estourar os 3 segundos. O Postgres devolve `code: "57014"`, e a resposta certa é

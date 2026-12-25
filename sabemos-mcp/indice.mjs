@@ -72,8 +72,33 @@ export async function obrasDoTema(tema, { colecao = null, ano_min = null, ano_ma
   }
 }
 
-/** Resumo completo das obras, na ordem dos ids. O banco corta em 200 por chamada. */
-export const resumosDasObras = (ids) => rpc('resumos_das_obras', { ids: ids.slice(0, 100) });
+/** Onde `resumos_das_obras` corta cada resumo: `left(d.resumo, 3000)`, no `schema.sql`. */
+const CORTE_DO_RESUMO = 3000;
+/** Os ids são títulos e vão na URL: mais que isto por pedido e ela fica longa demais. */
+const IDS_POR_URL = 20;
+
+/**
+ * Resumo completo das obras, na ordem dos ids, até 100 por chamada.
+ *
+ * A função do banco corta resumo longo porque o app paga por token para lê-los;
+ * aqui a promessa é o texto inteiro, e o que veio cortado é buscado na tabela.
+ */
+export async function resumosDasObras(ids) {
+  const obras = await rpc('resumos_das_obras', { ids: ids.slice(0, 100) });
+  const cortadas = obras.filter((o) => o.resumo?.length >= CORTE_DO_RESUMO);
+  const paginas = [];
+  for (let i = 0; i < cortadas.length; i += IDS_POR_URL) paginas.push(cortadas.slice(i, i + IDS_POR_URL));
+  const linhas = (await Promise.all(paginas.map(async (pagina) => {
+    const lista = pagina.map((o) => `"${o.documento_id.replace(/["\\]/g, '\\$&')}"`).join(',');
+    const r = await fetch(`${URL_INDICE}/rest/v1/documento?${new URLSearchParams({ select: 'id,resumo', id: `in.(${lista})` })}`, {
+      headers: cabecalhos(), signal: AbortSignal.timeout(TEMPO_LIMITE),
+    });
+    if (!r.ok) throw new Error(`o índice respondeu ${r.status} ao buscar os resumos inteiros`);
+    return r.json();
+  }))).flat();
+  const inteiros = new Map(linhas.map((l) => [l.id, l.resumo]));
+  return obras.map((o) => (inteiros.has(o.documento_id) ? { ...o, resumo: inteiros.get(o.documento_id) } : o));
+}
 
 /** Um SELECT somente leitura sobre as views comentadas do schema `consulta`. */
 export const consultar = (consulta_sql, limite = 200) => rpc('consultar', { consulta_sql, limite });
@@ -83,5 +108,21 @@ export const dicionario = () =>
   consultar('select visao, descricao_visao, coluna, tipo, descricao from dicionario', 1000);
 
 export const contarAcervo = () => rpc('contar_acervo', {});
-export const pessoaNoIndice = (nome) => rpc('pessoa_no_indice', { nome });
+
+/**
+ * Quem casa com o trecho do nome, uma linha por pessoa e papel, das que têm mais registros
+ * para as que têm menos. Sobrenome comum casa com milhares: vão as `limite` primeiras, com aviso.
+ */
+export async function pessoaNoIndice(nome, limite = 50) {
+  // Uma a mais que o pedido: é como se sabe que ficou gente de fora.
+  const linhas = await rpc(`pessoa_no_indice?order=registros.desc,grafia.asc&limit=${limite + 1}`, { nome });
+  const cortada = linhas.length > limite;
+  return {
+    ...(linhas[0] && { unidade: linhas[0].unidade }),
+    lista_cortada: cortada,
+    ...(cortada && { aviso: `Só as ${limite} primeiras, por número de registros; há mais. Escreva mais do nome para achar a pessoa certa.` }),
+    pessoas: linhas.slice(0, limite).map(({ unidade, ...l }) => l),
+  };
+}
+
 export const serieAnual = (colecao = null) => rpc('serie_anual', { colecao_filtro: colecao });

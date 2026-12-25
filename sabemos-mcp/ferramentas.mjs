@@ -15,7 +15,7 @@ const SOMENTE_LEITURA = { readOnlyHint: true, destructiveHint: false, idempotent
 
 /** Um servidor novo, com todas as ferramentas, à espera de um transporte. */
 export function criarServidor({ McpServer, z }) {
-  const servidor = new McpServer({ name: 'sabemos', version: '0.3.0' });
+  const servidor = new McpServer({ name: 'sabemos', version: '0.4.0' });
 
   /** Registra uma ferramenta: JSON na saída, e a falha volta como texto, não como exceção morta. */
   function ferramenta(nome, descricao, esquema, executar) {
@@ -80,8 +80,10 @@ export function criarServidor({ McpServer, z }) {
 
   ferramenta('pessoa',
     'Procura uma pessoa (autoria ou orientação) por trecho do nome, com quantas obras tem em cada papel. '
+    + 'Uma linha por pessoa e papel, das com mais registros para as com menos. Se `lista_cortada` vier verdadeira, há mais gente '
+    + 'além do `limite`: escreva mais do nome antes de concluir que alguém não está no acervo. '
     + 'A unificação de grafias é automática e conservadora, sem curadoria humana: grafias variantes podem ter escapado.',
-    { nome: z.string() }, ({ nome }) => pessoaNoIndice(nome));
+    { nome: z.string(), limite: z.number().int().min(1).max(200).default(50) }, ({ nome, limite }) => pessoaNoIndice(nome, limite));
 
   ferramenta('serie_anual',
     'Registros por ano, no acervo inteiro ou numa coleção. O último ano vem marcado com em_coleta: '

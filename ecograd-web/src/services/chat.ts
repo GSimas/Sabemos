@@ -1,7 +1,7 @@
 import { conversaVazia, useSabemosStore } from '../stores/useSabemosStore';
 import { herdadoDaTelaInicial, historicoEnviado, LIMITE_HISTORICO_CORTESIA, LIMITE_MENSAGEM } from '../lib/ia-contexto';
 import { CHAVE_CONVERSA_ACERVO, turnosHerdados } from '../lib/ufscao-acervo';
-import { MAX_CATALOGO_CORTESIA, promptConsultor, type DossieConsultor } from '../lib/consultor-prompt';
+import { promptConsultor, type DossieConsultor } from '../lib/consultor-prompt';
 import { ehCortesia, lerConfigIA, validarConfigIA, type ConfigIA } from '../lib/provedores-ia';
 import { conversarComIA } from './conversar-ia';
 import type { ChatMessage } from '../types';
@@ -16,11 +16,13 @@ async function responder(dossie:DossieConsultor,config:ConfigIA,historico:readon
  // A conversa da tela inicial entra antes da do painel, e só na solicitação:
  // guardar em `chat.mensagens` a mostraria duas vezes na tela.
  const herdados=herdadoDaTelaInicial(turnosHerdados((useSabemosStore.getState().ui[CHAVE_CONVERSA_ACERVO] as ConversaDaTelaInicial)??[]));
- // A cortesia sai da chave do projeto: nela vão menos conversa e menos catálogo.
+ // A cortesia sai da chave do projeto: nela vão menos conversa, menos catálogo e menos resumos.
  const cortesia=ehCortesia(config);
  const enviado=historicoEnviado(historico,cortesia?LIMITE_HISTORICO_CORTESIA:undefined);
  let modelo:string|undefined;
- const content=await conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia?MAX_CATALOGO_CORTESIA:undefined),[...herdados,...enviado],onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);});
+ const mensagens=[...herdados,...enviado];
+ const conversa=mensagens.reduce((n,m)=>n+m.content.length,0);
+ const content=await conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia,conversa),mensagens,onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);});
  return {role:'assistant',content,modelo};
 }
 /** BYOK: a chamada sai do navegador direto para o provedor escolhido pelo usuário. */
