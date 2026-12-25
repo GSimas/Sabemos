@@ -63,7 +63,7 @@ export function SemLigacao({ pessoas, achadas }: { pessoas: readonly PessoaDoRec
   const chaves = new Set(achadas.map((a) => a.trim().toLowerCase()));
   const fora = pessoas.filter((p) => !p.nomes.some((x) => chaves.has(x.trim().toLowerCase()))).map((p) => p.nome);
   return fora.length > 0 && <p className="text-sm text-slate-300">
-    Sem ligação com a CAPES: {listaDeNomes(fora)}. Nenhuma tese ou dissertação do RI liga {fora.length === 1 ? 'esta pessoa' : 'estas pessoas'} a um código da CAPES, então a produção {fora.length === 1 ? 'dela' : 'delas'} não aparece aqui.
+    Sem ligação com a CAPES: {listaDeNomes(fora)}. Nem as teses e dissertações do RI nem o nome completo ligam {fora.length === 1 ? 'esta pessoa' : 'estas pessoas'} a um código da CAPES, então a produção {fora.length === 1 ? 'dela' : 'delas'} não aparece aqui.
   </p>;
 }
 
@@ -82,7 +82,7 @@ export function ProducaoDasPessoas({ config, pessoas }: { config: ConfigIndice; 
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-eco-accent/15 text-eco-accent"><Users size={20} aria-hidden="true" /></span>
       <div className="min-w-0">
         <div className="flex items-center gap-2"><h3 className="text-lg font-semibold">{quem}</h3>
-          <Dica rotulo="Como ler: produção declarada à CAPES das pessoas do recorte"><p>Artigos, trabalhos em anais, livros e capítulos declarados à CAPES de 2017 a 2024 por qualquer programa, com {pessoas.length === 1 ? 'a pessoa escolhida' : 'alguma das pessoas escolhidas'} na autoria. A pessoa chega ao código dela na CAPES pelas teses e dissertações do RI ligadas a ela, e não pela semelhança dos nomes: quem não tem tese ligada fica sem produção aqui, mesmo que tenha declarado. Não é ranking, e a lista não é toda a produção da pessoa.</p><p>{NOTA_AUTORES_NO_SABEMOS}</p></Dica>
+          <Dica rotulo="Como ler: produção declarada à CAPES das pessoas do recorte"><p>Artigos, trabalhos em anais, livros e capítulos declarados à CAPES de 2017 a 2024 por qualquer programa, com {pessoas.length === 1 ? 'a pessoa escolhida' : 'alguma das pessoas escolhidas'} na autoria. A pessoa chega ao código dela na CAPES pelas teses e dissertações do RI ligadas a ela ou, sem tese ligada, pelo nome completo, se ele for igual e de uma pessoa só nos dois lados. Quem não se encaixa em nenhum dos dois casos fica sem produção aqui, mesmo que tenha declarado. Não é ranking, e a lista não é toda a produção da pessoa.</p><p>{NOTA_AUTORES_NO_SABEMOS}</p></Dica>
         </div>
         <p className="text-sm text-slate-400">Produção declarada à CAPES {pessoas.length === 1 ? 'da pessoa do recorte' : `das ${pessoas.length} pessoas do recorte`}</p>
       </div>

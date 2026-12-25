@@ -49,7 +49,7 @@ test('as funções da produção levam o nome no Sabemos de quem a ponte das pes
         (1, 3, 'FULANO DE TAL', 'PARTICIPANTE EXTERNO', null, null), (1, 4, 'BRUNA COSTA', 'DISCENTE', 11, null);
       insert into producao_vinculo_tese values (1, 500, 'producao');
       insert into ponte_tese_ri values (500, '${URL_RI}', 'doc', 'exato', 'titulo', '${PROGRAMA}', 2022, 20, true, true, true, null);
-      insert into ponte_pessoa_ri values (10, 'Silva, Ana Maria da', 1), (20, 'Souza, Joao Pereira', 3);
+      insert into ponte_pessoa_ri values (10, 'Silva, Ana Maria da', 1), (20, 'Souza, Joao Pereira', 0);
     `);
 
     const { rows: [{ r: tese }] } = await db.query<{ r: unknown }>('select producao_da_tese($1) as r', [URL_RI]);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agruparObras, campo, chaveTitulo, comDoiAlheio, extrairDoi, extrairIssn, idDaObra, ids, juntarRepetidas, limpo, nomesDosProgramas, pessoasDoSabemos, tipoDaDeclaracao, vinculos } from '../scripts/indice-producao.mjs';
+import { agruparObras, campo, chaveTitulo, comDoiAlheio, extrairDoi, extrairIssn, idDaObra, ids, juntarRepetidas, limpo, nomesDoRi, nomesDosProgramas, comCodigoPeloNome, pessoasDoSabemos, pessoasPeloNome, tipoDaDeclaracao, vinculos } from '../scripts/indice-producao.mjs';
 import { lerDecisoes } from '../scripts/capes-ponte.mjs';
 
 const decl = (o) => ({ id: '1', programa: '41001010001P1', ano: 2022, tipo: 'artigo', titulo: 'Redes e água', doi: null, issn: null, idioma: 'PORTUGUES', veiculo: '(0000-0000) REVISTA', livro: null, ...o });
@@ -130,9 +130,12 @@ test('pessoas: o código da tese chega ao nome do RI; duas grafias, nome que nã
     par({ discente: 'PEDRO LIMA NUNES', discenteId: '11' }, { autores: ['Nunes, Pedro Lima', 'Costa, Bruna'] }),
     // Orientador do RI é outro (era coorientador) e o autor não confere: nada se liga.
     par({ discente: 'RITA LOPES', discenteId: '12', orientadorId: '30' }, { autores: ['Lopes, Rita'] }, { autorConfere: false, orientadorPrincipalConfere: false }),
-    // A mesma pessoa da CAPES chega a duas grafias do RI: nada decide qual.
+    // Duas grafias do RI que só diferem na pontuação: a mesma pessoa, vale a de mais teses.
     par({ discente: 'X Y', discenteId: '', orientadorId: '40' }, { autores: [], orientador: 'Paladini, Edson P' }),
     par({ discente: 'X Y', discenteId: '', orientadorId: '40' }, { autores: [], orientador: 'Paladini, Edson P.' }),
+    // Dois nomes diferentes para o mesmo código: nada decide qual.
+    par({ discente: 'X Y', discenteId: '', orientadorId: '50' }, { autores: [], orientador: 'Lima, Carlos' }),
+    par({ discente: 'X Y', discenteId: '', orientadorId: '50' }, { autores: [], orientador: 'Lima, Carlos Alberto' }),
     // Par conferido com dúvida: nem o discente nem o orientador dele entram.
     par({ discente: 'MARIA CLARA DIAS', discenteId: '14' }, { autores: ['Dias, Maria Clara'] }),
     // O código da CAPES aparece na produção com o nome de outra pessoa: a trava segura.
@@ -145,10 +148,39 @@ test('pessoas: o código da tese chega ao nome do RI; duas grafias, nome que nã
     ['2', 1, 'PEDRO LIMA NUNES', 'EGRESSO', '11', null], ['3', 1, 'RITA LOPES', 'DISCENTE', '12', null],
     ['3', 2, 'FULANO DE TAL', 'DOCENTE', '30', null], ['4', 1, 'EDSON PACHECO PALADINI', 'DOCENTE', '40', null],
     ['5', 1, 'MARIA CLARA DIAS', 'DISCENTE', '14', null], ['6', 1, 'JESUALDO DA SILVA', 'DISCENTE', '15', null],
+    ['8', 1, 'CARLOS ALBERTO LIMA', 'DOCENTE', '50', null],
     ['7', 1, 'CONVIDADO EXTERNO', 'PARTICIPANTE EXTERNO', null, null],
   ];
   const r = pessoasDoSabemos(pontes, autores, (p) => (p.capes.discenteId === '14' ? 'duvida' : null));
   // O orientador 20 está em cinco das teses, mas a conferida com dúvida não conta.
-  assert.deepEqual(r.linhas, [['10', 'Silva, Ana Maria da', 1], ['11', 'Nunes, Pedro Lima', 1], ['20', 'Souza, Joao Pereira', 4]]);
+  assert.deepEqual(r.linhas, [['10', 'Silva, Ana Maria da', 1], ['11', 'Nunes, Pedro Lima', 1], ['20', 'Souza, Joao Pereira', 4], ['40', 'Paladini, Edson P', 2]]);
   assert.deepEqual([r.duasGrafias, r.travadas], [1, 1]);
+});
+
+test('sem tese na ponte, a pessoa entra pelo nome completo, se ele for de uma só dos dois lados', () => {
+  const autores = [
+    ['1', 1, 'BRUNO CATARINO BISPO', 'DOCENTE', '60', 'PERMANENTE'], ['2', 1, 'Bruno Catarino Bispo', '-', null, null],
+    // Homônimos na CAPES: dois códigos com o mesmo nome.
+    ['3', 1, 'JOSE CARLOS DIAS', 'DISCENTE', '61', null], ['4', 1, 'JOSE CARLOS DIAS', 'DOCENTE', '62', null],
+    // O nome já é de outro código pela ponte das teses.
+    ['5', 1, 'ANA MARIA DA SILVA', 'EGRESSO', '63', null],
+    // Mesmas partes em outra ordem é outro nome; parecido também não basta.
+    ['6', 1, 'JOAO SILVA SOUZA', 'DOCENTE', '64', null], ['6', 2, 'RITA LOPES PRADO', 'DOCENTE', '65', null],
+    // Duas partes: só docente que orienta no RI.
+    ['7', 1, 'TAN YIGITCANLAR', 'DOCENTE', '66', null], ['7', 2, 'MARIA SANTOS', 'PARTICIPANTE EXTERNO', '67', null], ['7', 3, 'PAULO NUNES', 'DOCENTE', '68', null],
+    // Código declarado também com o nome de outra pessoa.
+    ['8', 1, 'LUCAS PEREIRA ROCHA', 'DISCENTE', '69', null], ['9', 1, 'CARLA MENDES', 'DISCENTE', '69', null],
+    ['9', 2, 'JOSE CARLOS DIAS', '-', null, null],
+  ];
+  const nomes = nomesDoRi([
+    { autores: ['Silva, Ana Maria da', 'Dias, Jose Carlos', 'Souza Silva, Joao', 'Prado, Rita Lopes do Carmo'], orientador: 'Bispo, Bruno Catarino.', co_orientadores: [] },
+    { autores: ['Santos, Maria', 'Nunes, Paulo', 'Rocha, Lucas Pereira'], orientador: 'Bispo, Bruno Catarino', co_orientadores: ['Yigitcanlar, Tan'] },
+    { autores: [], orientador: 'Bispo, Bruno Catarino' },
+  ]);
+  const linhas = pessoasPeloNome({ linhas: [['10', 'Silva, Ana Maria da', 1]], codigosTrocados: new Set() }, autores, nomes);
+  assert.deepEqual(linhas, [['60', 'Bispo, Bruno Catarino', 0], ['66', 'Yigitcanlar, Tan', 0]]);
+  // Autoria sem código: ganha o de quem está ligado; a do homônimo fica como veio.
+  const comCodigo = comCodigoPeloNome(autores, linhas);
+  assert.equal(comCodigo[1][4], '60');
+  assert.equal(comCodigo.at(-1)[4], null);
 });

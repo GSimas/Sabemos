@@ -97,16 +97,20 @@ create table if not exists ponte_tese_ri (
 create index if not exists ponte_tese_ri_url_idx on ponte_tese_ri (url_ri);
 create index if not exists ponte_tese_ri_documento_idx on ponte_tese_ri (documento_id);
 create index if not exists ponte_tese_ri_orientador_idx on ponte_tese_ri (orientador_capes_id) where orientador_confere;
--- A pessoa da CAPES com o nome dela no RI, para o nome do autor abrir a pessoa no Sabemos. Sai só da ponte das
+-- A pessoa da CAPES com o nome dela no RI, para o nome do autor abrir a pessoa no Sabemos. Sai da ponte das
 -- teses (`pessoasDoSabemos` em scripts/indice-producao.mjs): o discente da tese chega ao autor do RI que confere
--- com ele, e o orientador ao orientador principal do RI. Pessoa com dois nomes no RI, ou declarada com um nome
--- que não concorda com o do RI, fica de fora. Nenhum nome é ligado por semelhança (decisão 2).
+-- com ele, e o orientador ao orientador principal do RI. Quem não tem tese na ponte entra pelo nome completo, se ele
+-- for de uma pessoa só dos dois lados (`pessoasPeloNome`), com `teses` = 0. Pessoa com dois nomes no RI, ou declarada
+-- com um nome que não concorda com o do RI, fica de fora. Nenhum nome é ligado por semelhança.
 create table if not exists ponte_pessoa_ri (
   pessoa_capes bigint primary key,
   nome_ri text not null check (nome_ri <> ''),
-  -- Quantas teses da ponte levam a este nome.
-  teses int not null check (teses > 0)
+  -- Quantas teses da ponte levam a este nome; 0 é ligação pelo nome completo.
+  teses int not null check (teses >= 0)
 );
+-- Num banco de antes de 25/12/2026 a restrição era `teses > 0`.
+alter table ponte_pessoa_ri drop constraint if exists ponte_pessoa_ri_teses_check;
+alter table ponte_pessoa_ri add constraint ponte_pessoa_ri_teses_check check (teses >= 0);
 
 -- Coluna da etapa 4: num banco de antes dela, entra falsa até a próxima carga (nenhuma
 -- produção aparece na página do orientador, em vez de aparecer a errada).
@@ -199,7 +203,7 @@ comment on table producao_declaracao is 'Uma declaração de um programa à CAPE
 comment on table producao_autor is 'Autores de cada declaração, na ordem da CAPES. pessoa_capes liga, não exibe (ADR 007, decisão 6).';
 comment on table producao_vinculo_tese is 'Produção ligada a uma tese ou dissertação do catálogo da CAPES.';
 comment on table ponte_tese_ri is 'Tese do catálogo da CAPES ligada à do RI, obra a obra (ADR 007, etapa 2).';
-comment on table ponte_pessoa_ri is 'Pessoa da CAPES com o nome dela no RI, pelas teses da ponte. Liga o autor declarado à pessoa no Sabemos. pessoa_capes liga, não exibe (ADR 007, decisão 6).';
+comment on table ponte_pessoa_ri is 'Pessoa da CAPES com o nome dela no RI, pelas teses da ponte ou, com teses = 0, pelo nome completo sem homônimo. Liga o autor declarado à pessoa no Sabemos. pessoa_capes liga, não exibe (ADR 007, decisão 6).';
 comment on table producao_meta is 'Carimbo da produção: hashes da CAPES, das bases e lotes do RI e da conferência, gravados na mesma carga.';
 comment on table producao_programa is 'Nome de cada programa pelo código CAPES, do ano-base mais recente em que aparece.';
 
