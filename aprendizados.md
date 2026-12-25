@@ -1728,3 +1728,34 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   não medido em produção. Em aberto.
 - Dependências novas em `ecograd-web`: `@modelcontextprotocol/sdk` e `zod` (as do pacote). Binding novo: `LIMITE_MCP`.
   Tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · Resumo em inglês no lugar do português
+
+- **9% dos registros (8.552 de 95.124) mostravam o resumo em inglês, quase sempre com o português disponível no repositório.** O
+  DSpace entrega nota de catalogação, resumo e abstract no mesmo `dc:description`, sem dizer o idioma, e a coleta ficava com o
+  mais longo. Agora `escolher_resumo` (`coleta/coletar_ufsc.py`, usada também pelo `pipeline_ufsc.py`) prefere o português,
+  depois o que não for só inglês, depois o mais longo. O idioma sai da mesma lista de `detectarIdioma`.
+- **O português descartado não estava guardado aqui.** `--rebuscar-resumos` lista as coleções no OAI (2 min, 100 itens por
+  pedido) e grava um lote que só troca o campo `resumo`: 7.664 itens, 8.331 registros. Outros 217 itens só têm inglês na fonte.
+- **O site e o MCP só mudam depois de recarregar o índice** com este lote (`carregar` e `embeddings --incremental`). Em aberto.
+- **A coleta semanal roda da `main`:** até a regra nova chegar lá, cada lote traz resumos em inglês de novo. Depois do merge,
+  rodar `--rebuscar-resumos` outra vez; sem nada a trocar, ele não grava lote.
+- `indice-derivar.mjs` e `indice-embeddings.mjs` ainda escolhem o resumo mais longo entre registros da mesma obra. Conferido: com
+  o lote, nenhuma obra fica em inglês por isso.
+- **Lição:** "o mais longo" separa o resumo da nota de catalogação, mas não escolhe idioma.
+- Dependências, tabelas e migrations novas: nenhuma.
+
+## 2026-12-24 · `/mcp` conferido no `wrangler dev`
+
+- As oito ferramentas responderam contra o índice real, e as recusas (lote, JSON inválido, corpo acima de 64 KB, `DELETE` em
+  SQL) funcionaram. O 429 não foi exercitado.
+- **`pessoa` não tem teto útil:** "silva" devolve 1.000 linhas e 276 mil caracteres, demais para o contexto de um modelo. O corte
+  nas 1.000 não é avisado na resposta. Em aberto.
+
+## 2026-12-24 · Chaves de IA no Worker
+
+- **`DEEPSEEK_API_KEY` e `GEMINI_API_KEY` gravadas no Worker `sabemos`** (corrige a entrada que dizia não haver segredo nenhum).
+  Conferidas em produção com chamada real: a cortesia responde pela DeepSeek e `embedding-consulta` devolve vetor de 768 dimensões.
+- **Decisão: o Gemini fica só na busca por significado.** A DeepSeek não tem API de embeddings (referência lida nesta data), e o
+  vetor da pergunta precisa ser do mesmo modelo dos vetores do índice, o `gemini-embedding-2`. O texto do projeto é todo DeepSeek.
+- `CORTESIA_SAL` segue sem gravar: a cota por IP usa o sal padrão, que está no código. Gravá-lo zera as cotas já contadas. Em aberto.
