@@ -62,7 +62,7 @@ instalação, defina `SABEMOS_INDICE_URL` e `SABEMOS_INDICE_CHAVE`.
 | `consultar_sql` | um `SELECT` somente leitura sobre pessoas, orientações, coleções, rede |
 | `dicionario` | o esquema consultável — leia antes de escrever SQL |
 | `contar_acervo` | tamanho do acervo e versão do índice |
-| `pessoa` | quem é, em que papel, com quantas obras |
+| `pessoa` | quem é, em que papel, com quantas obras; as 50 primeiras (até 200 com `limite`), com aviso se houver mais |
 | `serie_anual` | registros por ano, com o ano ainda em coleta marcado |
 
 Todas são somente leitura e vêm marcadas assim (`readOnlyHint`).
