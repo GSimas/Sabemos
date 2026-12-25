@@ -91,7 +91,8 @@ maioria é o mesmo trabalho com título traduzido ou reescrito, e uma ou duas s�
 6. **Pessoas.** O código de pessoa da CAPES serve para ligar, não para exibir. Produção aparece por obra, por
    tese e por programa; na página do orientador, só quando a ligação veio pela cadeia acima. Sem ranking de
    pessoas. O autor declarado abre a pessoa no Sabemos pela mesma cadeia, no sentido contrário (código → tese da
-   ponte → nome no RI), nunca pela semelhança do nome (acrescentado em 17/12/2026).
+   ponte → nome no RI), nunca pela semelhança do nome (acrescentado em 17/12/2026). Quem não tem tese na ponte
+   entra pelo nome completo, igual e de uma pessoa só dos dois lados (revisto em 25/12/2026; ver etapa 4).
 7. **Procedência à vista.** Toda obra diz de onde veio: "declarado à CAPES por PROGRAMA, ano-base AAAA".
    Artigos não ganham macrotema nem ecossistema inferidos nesta fase (ver Consequências).
 
@@ -227,6 +228,18 @@ Cada etapa tem uma porta de medição antes da próxima.
    `adr007_ponte_pessoa_ri`, os corpos das funções iguais aos do arquivo por md5), com as 12.172 pessoas carregadas
    e conferidas por md5; pela API pública, sem o código da pessoa na resposta. Daqui em diante a carga do
    workflow traz a tabela junto com o resto da produção.
+   **Ligação pelo nome completo** (25/12/2026, pedido do dono): "Bispo, Bruno Catarino" é docente na CAPES e
+   aparecia sem link: no RI ele orienta dois TCCs e duas dissertações de 2025, e coorienta outras duas teses. A ponte só tem
+   teses e dissertações até 2024 e não conta coorientação. Quem sobra dela entra agora se o
+   nome inteiro for igual, na mesma ordem, a um nome do RI (TCCs incluídos), de um código só na CAPES e ainda sem
+   outro código no RI (`pessoasPeloNome`). São pedidas três partes no nome, ou duas para docente que orienta no RI.
+   Aferição da regra nas pessoas que a ponte já liga: o nome completo leva à mesma em 10.114 de 10.286 (98,3%); as 172
+   divergências, lidas, são quase todas a mesma pessoa com outra grafia no RI (nome de casada, partícula, "Junior"). Entram 7.374 pessoas (`teses` = 0) e 13 que tinham duas
+   grafias só com pontuação diferente. A autoria que a CAPES publicou sem código recebe o da pessoa ligada de mesmo
+   nome completo (3.196). Com link: 236.923 de 324.242 autorias (73%, eram 59%). **Risco aceito:** homônimo de fora da
+   UFSC com nome completo igual; a nota na tela avisa. As pessoas ligadas assim também passam a trazer produção em
+   `producao_das_pessoas` e `producao_indicadores`. O bloco da página do orientador continua só pelas teses.
+   Restrição da tabela aplicada no Supabase em 25/12/2026 (migration `adr007_ponte_pessoa_pelo_nome`), antes da carga.
    **Só as pessoas do recorte** (17/12/2026, pedido do dono; no banco como `adr007_producao_das_pessoas`): com
    pessoas escolhidas na análise, a janela "Produção declarada à CAPES" do Dashboard mostra só as obras em que
    alguma delas está na autoria, declaradas por qualquer programa, e não a produção do programa inteiro.

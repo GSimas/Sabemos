@@ -1859,6 +1859,12 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   formas. Sem isso, "gestão universitária" não casava com "gestao universitaria".
 - **O catálogo que o UFSCão usa para abrir citações não tem os extras** (ficam em `busca-extra-*`). Sem tratamento, clicar em `[n]` levava
   ao site da UFSC em vez do dossiê; agora a própria fonte diz a coleção (`abrirFonte`). Lição: citação nova pede clicar nela na tela.
+- **Ressalva geral do prompt vira afirmação falsa quando entra um conjunto novo** (2026-12-25): "pessoas foram unificadas" valia só para teses
+  e TCCs, e o UFSCão a repetiu num ranking de iniciação científica, onde não há unificação. Ao acrescentar um conjunto, reler TODAS as regras fixas do prompt.
+- **Autor da CAPES sem link apesar de estar no Sabemos** (2026-12-25): a ponte das pessoas vinha só de teses até 2024 com a pessoa como
+  orientadora principal; quem orienta TCC, coorienta ou orientou em 2025 ficava fora (Bruno Catarino Bispo). Agora o nome completo também liga (`pessoasPeloNome`, ADR 007). Comparar na ORDEM: "Silva Souza" e "Souza Silva" têm
+  as mesmas partes e são pessoas diferentes. A tabela `ponte_pessoa_ri` passou a aceitar `teses` = 0: aplicar o `producao.sql` ANTES da carga,
+  senão a restrição antiga derruba a carga inteira.
 - Os testes de SQL no PGlite conseguem rodar o `schema.sql` inteiro: criar antes o schema `extensions` e os papéis `anon`,
   `authenticated` e `service_role`.
 - Tabelas novas: duas (`trabalho_extra`, `trabalho_extra_pessoa`), criadas pela carga do índice. Dependências novas: nenhuma.

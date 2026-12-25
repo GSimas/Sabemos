@@ -23,7 +23,7 @@ export type TipoObra = typeof TIPOS_OBRA[number];
 export interface ProgramaDeclarante { codigo: string; nome: string | null; ano: number }
 /**
  * Um autor como a CAPES publicou. `sabemos` é o nome da pessoa no RI, quando a ponte das pessoas a liga pelo
- * código da CAPES e pelas teses (`ponte_pessoa_ri`): o nome então abre a pessoa no Sabemos. Banco de antes da
+ * código da CAPES, pelas teses ou pelo nome completo (`ponte_pessoa_ri`): o nome então abre a pessoa no Sabemos. Banco de antes da
  * ponte não manda o campo.
  */
 export interface AutorDeclarado { nome: string; tipo: string; sabemos?: string | null }
@@ -191,7 +191,7 @@ export const rotuloMostrarMais = (restantes: number, porVez: number) => restante
     : `Mostrar mais ${porVez} das ${restantes.toLocaleString('pt-BR')} obras restantes`;
 
 /** O que a dica de cada lista diz sobre os nomes que abrem a pessoa no Sabemos. */
-export const NOTA_AUTORES_NO_SABEMOS = 'Nomes sublinhados abrem a pessoa no Sabemos. A ligação vem do código da pessoa na CAPES e das teses e dissertações do RI ligadas a ela, não da semelhança dos nomes; quem não tem tese ligada aparece sem link.';
+export const NOTA_AUTORES_NO_SABEMOS = 'Nomes sublinhados abrem a pessoa no Sabemos. A ligação vem das teses e dissertações do RI ligadas à pessoa no cadastro da CAPES. Sem tese ligada, vale o nome completo, se ele for igual e de uma pessoa só nos dois lados: confira, porque pode haver homônimo. Quem não se encaixa em nenhum dos dois casos aparece sem link.';
 
 /** "CONTABILIDADE (41001010054P2), ano-base 2023": a procedência que toda obra mostra (ADR 007, decisão 7). */
 export const procedencia = (p: ProgramaDeclarante) => `${p.nome ?? 'programa'} (${p.codigo}), ano-base ${p.ano}`;

@@ -44,6 +44,12 @@ export const tituloColado = (titulo) => palavras(titulo).join('');
 const partesDoNome = (nome) => palavras(nome).filter((p) => !PARTICULAS.has(p));
 export const chaveNome = (nome) => partesDoNome(nome).sort().join(' ');
 
+/** O nome na ordem em que se fala: "Silva, Ana da" e "ANA DA SILVA" dão "ana silva". "Souza Silva" e "Silva Souza" não se confundem. */
+export const nomeCorrido = (nome) => {
+  const [sobrenome, ...prenomes] = String(nome ?? '').split(',');
+  return partesDoNome([...prenomes, sobrenome].join(' ')).join(' ');
+};
+
 /** Dois nomes concordam com duas partes em comum: cobre nome de casada e sobrenome omitido. */
 export const nomesConcordam = (a, b) => {
   const deB = new Set(partesDoNome(b));
