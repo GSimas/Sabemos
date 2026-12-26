@@ -1868,3 +1868,24 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
 - Os testes de SQL no PGlite conseguem rodar o `schema.sql` inteiro: criar antes o schema `extensions` e os papéis `anon`,
   `authenticated` e `service_role`.
 - Tabelas novas: duas (`trabalho_extra`, `trabalho_extra_pessoa`), criadas pela carga do índice. Dependências novas: nenhuma.
+
+## 2026-12-25 · Painel do dono em `/admin` (primeira etapa)
+
+- **O que é:** visitas (Cloudflare Web Analytics), feedback do UFSCão (Supabase) e consumo da cortesia (Durable Object), numa página montada
+  no Worker, sem JavaScript (`worker/admin.ts`, `worker/admin-pagina.ts`). Não é outro app: subdomínio pediria outro projeto e outro deploy.
+- **`ctx.access` não chega a Worker com arquivos estáticos** (documentação do Cloudflare): o Access protege o caminho, mas o código não vê
+  quem entrou. O painel confere o token `Cf-Access-Jwt-Assertion` com `jose` e fecha se `ACCESS_AUD` estiver vazio. Lição: `jwtVerify`
+  com `audience` ausente não confere a etiqueta; testar a configuração vazia.
+- **O Web Analytics já estava ligado em toda a zona** (injeção automática no HTML), mas não separa telas: o Sabemos navega pelo `#`, e tudo
+  conta como `/`. Também não aceita evento próprio. Contar telas e perguntas exige contador nosso (segunda etapa, em aberto).
+- **As visitas com mais de uma semana vêm de amostra de 1 em 10**, e um pedido que junta tudo devolve até os dias recentes nessa resolução (25/12:
+  7 visitas viravam 10). O painel pede a última semana à parte e avisa quando há estimativa.
+- **`Cache-Control: no-transform` no `/admin` impede a injeção do Web Analytics**, para o painel não contar como visita.
+- **Importar `src/lib/feedback.ts` no Worker puxava `document` pelos tipos** de `recorte-remoto.ts`; o módulo deixou de importar.
+- **A porta 8787 pode ser de outro `wrangler dev`:** o meu caiu e os testes responderam pelo do vizinho, com outra configuração. Lição: conferir
+  quem escuta na porta antes de confiar na resposta.
+- **Aplicação "Painel do Sabemos" criada no Access** para `sabemos.gustavosimas.com/admin`, com código por e-mail e só para o dono; a
+  etiqueta está em `ACCESS_AUD` (`wrangler.jsonc`). Apagar e recriar a aplicação muda a etiqueta, e o painel fecha até atualizá-la.
+- Em aberto: gravar os segredos `CF_ANALYTICS_TOKEN` e `INDICE_CHAVE_SECRETA` e publicar. A leitura real das visitas pelo Worker só se
+  confere depois disso.
+- Dependência direta nova: `jose` (já vinha com o SDK do MCP). Tabelas e migrations novas: nenhuma.

@@ -2,12 +2,13 @@
 // e as funções que antes eram Netlify Functions (netlify/functions/*).
 //
 // - Os arquivos saem do `npm run build` e são servidos sem passar pelo Worker.
-//   O Worker recebe /mcp, /api/* e /.netlify/functions/* e o que não existe em dist/:
+//   O Worker recebe /mcp, /admin, /api/* e /.netlify/functions/* e o que não existe em dist/:
 //   rota do app vira index.html, arquivo que falta vira 404 (worker/index.ts).
 // - Cabeçalhos de cache e segurança dos estáticos: public/_headers.
 // - Fora do deploy: public/.assetsignore (as bases completas passam do limite de
 //   25 MiB por arquivo e o navegador não as baixa).
-// - Segredos (GEMINI_API_KEY, DEEPSEEK_API_KEY, CORTESIA_SAL): `wrangler secret put`.
+// - Segredos (GEMINI_API_KEY, DEEPSEEK_API_KEY, CORTESIA_SAL e, do painel /admin,
+//   CF_ANALYTICS_TOKEN e INDICE_CHAVE_SECRETA): `wrangler secret put`.
 //   Com nodejs_compat e esta data, eles aparecem em process.env, como no Netlify.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -19,7 +20,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/mcp", "/api/*", "/.netlify/functions/*"]
+    "run_worker_first": ["/mcp", "/admin", "/api/*", "/.netlify/functions/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "COTA_CORTESIA", "class_name": "CotaCortesia" }]
@@ -31,6 +32,14 @@
   // servidores da Anthropic, e muita gente divide os mesmos IPs.
   // O namespace_id não pode repetir em outro Worker da conta (o contador seria dividido).
   "ratelimits": [{ "name": "LIMITE_MCP", "namespace_id": "20261223", "simple": { "limit": 600, "period": 60 } }],
+  // O painel /admin (worker/admin.ts). Nada aqui é segredo. Sem ACCESS_AUD, a etiqueta da
+  // aplicação do Cloudflare Access que protege o caminho, o painel recusa todo mundo.
+  "vars": {
+    "ACCESS_EQUIPE": "https://scientata.cloudflareaccess.com",
+    "ACCESS_AUD": "510eccea0216a91cb632bbdb25e73887f2d1685467bb9d3731ba4cefa21a23cc",
+    "CF_CONTA": "28b75c3ac48e0a8a4bfb94fdbd24170f",
+    "INDICE_URL": "https://unipsxtosltcbtuwnikh.supabase.co"
+  },
   "routes": [{ "pattern": "sabemos.gustavosimas.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }

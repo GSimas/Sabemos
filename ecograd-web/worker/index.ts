@@ -2,7 +2,8 @@
  * O Sabemos no Cloudflare Workers.
  *
  * Os arquivos estáticos são servidos pelo próprio Cloudflare (wrangler.jsonc,
- * `assets`); este código só recebe /mcp (o servidor MCP, em mcp.ts) e /api/* e
+ * `assets`); este código só recebe /mcp (o servidor MCP, em mcp.ts), /admin (o painel
+ * do dono, em admin.ts, atrás do Cloudflare Access) e /api/* e
  * /.netlify/functions/*, os caminhos das funções. As funções continuam em
  * netlify/functions/, no formato que já era o do padrão web (Request → Response),
  * e funcionam nos dois lugares enquanto o Netlify não for desligado. O que muda aqui:
@@ -17,12 +18,13 @@ import iaCortesia from '../netlify/functions/ia-cortesia';
 import neo4jQuery from '../netlify/functions/neo4j-query';
 import pdfDownload from '../netlify/functions/pdf-download';
 import { usarLojaDaCortesia } from '../netlify/functions/lib/cota-cortesia';
+import { atenderAdmin, type EnvAdmin } from './admin';
 import type { CotaCortesia } from './cota';
 import { atenderMcp } from './mcp';
 
 export { CotaCortesia } from './cota';
 
-interface Env {
+interface Env extends EnvAdmin {
   ASSETS: { fetch(req: Request): Promise<Response> };
   COTA_CORTESIA: DurableObjectNamespace<CotaCortesia>;
   LIMITE_MCP: RateLimit;
@@ -79,12 +81,13 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (/^\/mcp\/?$/.test(url.pathname)) return comSeguranca(await atenderMcp(req, env.LIMITE_MCP));
+    const cota = env.COTA_CORTESIA.get(env.COTA_CORTESIA.idFromName('cortesia'));
+    if (/^\/admin\/?$/.test(url.pathname)) return comSeguranca(await atenderAdmin(req, env, cota));
     const rota = ROTA.exec(url.pathname);
     if (!rota) return foraDosArquivos(req, url, env);
     const funcao = FUNCOES[rota[1]];
     if (!funcao) return new Response('Função não encontrada.', { status: 404 });
 
-    const cota = env.COTA_CORTESIA.get(env.COTA_CORTESIA.idFromName('cortesia'));
     usarLojaDaCortesia({
       get: (chave) => cota.ler(chave),
       setJSON: (chave, valor) => cota.gravar(chave, valor),

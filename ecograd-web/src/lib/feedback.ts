@@ -2,7 +2,8 @@
  * Feedback de uma resposta do UFSCão: o que a janela oferece e o envio para a função `enviar_feedback`
  * (`indice/feedback.sql`). A configuração vem de fora para o teste não depender do ambiente de build.
  */
-import type { ConfigIndice } from './recorte-remoto';
+// Sem importar nada: o painel /admin do Worker também usa este módulo, e lá não existe `document`.
+interface ConfigIndice { url: string; chave: string }
 
 export const LIMITE_FEEDBACK = 4000;
 
