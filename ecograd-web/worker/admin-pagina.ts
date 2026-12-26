@@ -1,8 +1,12 @@
 /**
- * O HTML do painel /admin, montado no Worker e sem JavaScript: a CSP da página não deixa script nenhum rodar.
+ * O HTML do painel /admin, montado no Worker. Cores, vidro, fontes e animações são os do app: a página carrega a
+ * folha de estilos dele (`Moldura`, em admin.ts) e o `ESTILO` daqui só cuida do que o app não tem. O único script é o
+ * de aparência, do index.html; a CSP não deixa outro rodar.
  * Comentário, pergunta e resposta foram escritos por visitantes; por isso tudo passa por `html`, que escapa sozinho.
  */
 import { PROBLEMAS } from '../src/lib/feedback';
+import { PAPEL_DE_PAREDE } from '../src/lib/papel-de-parede';
+import { USO, type Evento } from '../src/lib/uso';
 
 export const PERIODOS = [7, 30, 90];
 export const POR_PAGINA = 25;
@@ -25,9 +29,13 @@ export interface LinhaFeedback extends ResumoFeedback {
 }
 export interface Feedbacks { resumo: ResumoFeedback[]; totalNoPeriodo: number; lista: LinhaFeedback[]; totalFiltrado: number }
 export interface Cortesia { perguntas: number; enderecos: number; esgotados: number; teto: number }
+/** Contadores anônimos: `soma` vai de `evento:detalhe` ao total no período; `primeiro` é o dia em que a contagem começou. */
+export interface Uso { primeiro: string | null; soma: Record<string, number> }
+/** O que a página empresta do app publicado. */
+export interface Moldura { folhas: string[]; script: string }
 export interface DadosAdmin {
-  filtros: Filtros; agora: Date;
-  visitas: Secao<Visitas>; feedback: Secao<Feedbacks>; cortesia: Secao<Cortesia>;
+  filtros: Filtros; agora: Date; moldura: Moldura;
+  visitas: Secao<Visitas>; uso: Secao<Uso>; feedback: Secao<Feedbacks>; cortesia: Secao<Cortesia>;
 }
 
 class Html { constructor(readonly texto: string) {} }
@@ -61,7 +69,7 @@ function endereco(f: Filtros, muda: Partial<Filtros>): string {
 }
 
 const cartao = (rotulo: string, valor: string, nota: Valor = '') =>
-  html`<div class="cartao"><dt>${rotulo}</dt><dd>${valor}</dd>${nota && html`<dd class="nota">${nota}</dd>`}</div>`;
+  html`<div class="kpi"><dt class="kpi-rotulo">${rotulo}</dt><dd class="kpi-valor">${valor}</dd>${nota && html`<dd class="nota">${nota}</dd>`}</div>`;
 const aviso = (texto: string) => html`<p class="aviso" role="status">${texto}</p>`;
 
 /** O menor número redondo (1, 2 ou 5 vezes uma potência de 10) que cobre o máximo, para o eixo. */
@@ -77,12 +85,16 @@ function graficoDeVisitas(dias: Visitas['dias']): Html {
   const passo = Math.ceil(dias.length / 5);
   return html`<div class="grafico" role="img" aria-label="Visitas por dia, de ${diaMes(dias[0].data)} a ${diaMes(dias[dias.length - 1].data)}. Os valores estão na tabela abaixo.">
     <div class="eixo">${marcas.map((m) => html`<span>${n(m)}</span>`)}</div>
-    <div class="area" style="background-size:100% ${100 / (marcas.length - 1)}%">${dias.map((d) => html`<span class="dia" title="${diaMes(d.data)}: ${plural(d.visitas, 'visita', 'visitas')}, ${plural(d.paginas, 'página vista', 'páginas vistas')}"><i style="height:${(d.visitas / topo) * 100}%"></i></span>`)}</div>
+    <div class="area" style="background-size:100% ${100 / (marcas.length - 1)}%">${dias.map((d, i) => html`<span class="dia" style="--p:${i / Math.max(dias.length - 1, 1)}"><i style="height:${(d.visitas / topo) * 100}%"></i><b class="balao">${diaMes(d.data)}: ${plural(d.visitas, 'visita', 'visitas')}, ${plural(d.paginas, 'página vista', 'páginas vistas')}</b></span>`)}</div>
     <div class="datas">${dias.map((d, i) => i % passo === 0 && html`<span style="left:${((i + 0.5) / dias.length) * 100}%">${diaMes(d.data)}</span>`)}</div></div>`;
 }
 
-const tabela = (titulo: string, linhas: [string, number][]) => html`<div><h3>${titulo}</h3><table><tbody>
-  ${linhas.map(([nome, v]) => html`<tr><th scope="row">${nome}</th><td>${n(v)}</td></tr>`)}</tbody></table></div>`;
+/** Cada linha leva uma barra com a proporção em relação à maior. */
+function tabela(titulo: string, linhas: [string, number][]): Html {
+  const maior = Math.max(...linhas.map(([, v]) => v), 1);
+  return html`<div><h3>${titulo}</h3><table class="barras"><tbody>
+  ${linhas.map(([nome, v], i) => html`<tr style="--v:${v / maior};--i:${i}"><th scope="row">${nome}</th><td>${n(v)}</td></tr>`)}</tbody></table></div>`;
+}
 
 function secaoVisitas(s: Secao<Visitas>): Html {
   if (!s.dados) return aviso(s.erro);
@@ -100,6 +112,26 @@ function secaoVisitas(s: Secao<Visitas>): Html {
       ${v.amostra && 'Os dias com mais de uma semana são estimados pelo Cloudflare a partir de uma amostra: com pouco acesso, leia como ordem de grandeza.'}</p>`;
 }
 
+function secaoUso(s: Secao<Uso>, inicio: string): Html {
+  if (!s.dados) return aviso(s.erro);
+  const { primeiro, soma } = s.dados;
+  const linhas = (evento: Evento | 'mcp') => Object.entries(soma).filter(([chave]) => chave.startsWith(`${evento}:`))
+    .map(([chave, v]): [string, number] => {
+      const detalhe = chave.slice(evento.length + 1);
+      return [evento === 'mcp' ? detalhe : (USO[evento] as Record<string, string>)[detalhe] ?? detalhe, v];
+    }).sort((a, b) => b[1] - a[1]);
+  const grupos = { tela: linhas('tela'), pergunta: linhas('pergunta'), erro: linhas('erro'), exportacao: linhas('exportacao'), mcp: linhas('mcp') };
+  const total = (g: keyof typeof grupos) => grupos[g].reduce((t, [, v]) => t + v, 0);
+  const lista = (titulo: string, g: keyof typeof grupos) => grupos[g].length > 0 && tabela(titulo, grupos[g]);
+  return html`<dl class="cartoes">${cartao('Telas abertas', n(total('tela')))}${cartao('Perguntas ao UFSCão', n(total('pergunta')))}
+      ${cartao('Respostas com erro', n(total('erro')), total('pergunta') > 0 && `${n(Math.round((total('erro') / total('pergunta')) * 100))}% das perguntas`)}
+      ${cartao('Arquivos exportados', n(total('exportacao')))}${cartao('Chamadas ao MCP', n(total('mcp')))}</dl>
+    <div class="colunas">${lista('Telas', 'tela')}${lista('Perguntas ao UFSCão', 'pergunta')}${lista('Erros por tipo de pergunta', 'erro')}
+      ${lista('Exportações por formato', 'exportacao')}${lista('Ferramentas do MCP', 'mcp')}</div>
+    <p class="nota">Só somas por dia (UTC): sem IP, sem identificar visitantes e sem o texto das perguntas.
+      ${primeiro ? primeiro > inicio && `A contagem começou em ${diaMes(primeiro)}, depois do início deste período.` : 'Nada foi contado ainda.'}</p>`;
+}
+
 function secaoCortesia(s: Secao<Cortesia>): Html {
   if (!s.dados) return aviso(s.erro);
   const c = s.dados;
@@ -107,11 +139,11 @@ function secaoCortesia(s: Secao<Cortesia>): Html {
       ${cartao('Perguntas respondidas', n(c.perguntas), `de ${n(c.teto)} do teto do projeto`)}
       ${cartao('Endereços que perguntaram', n(c.enderecos), 'uma rede compartilhada conta como um')}
       ${cartao('Usaram a cota inteira', n(c.esgotados))}</dl>
-    <progress max="${c.teto}" value="${Math.min(c.perguntas, c.teto)}" aria-label="Consumo do teto da cortesia"></progress>
-    <p class="nota">Total desde o início, sem relação com o período escolhido. Perguntas feitas com a chave da própria pessoa não passam pelo servidor e não aparecem aqui.</p>`;
+    <div class="medidor" role="meter" aria-label="Consumo do teto da cortesia" aria-valuemin="0" aria-valuemax="${c.teto}" aria-valuenow="${Math.min(c.perguntas, c.teto)}"><i style="width:${Math.min(c.perguntas / c.teto, 1) * 100}%"></i></div>
+    <p class="nota">Total desde o início, sem relação com o período escolhido. As perguntas feitas com a chave da própria pessoa aparecem só na contagem de uso.</p>`;
 }
 
-const item = (l: LinhaFeedback) => html`<li>
+const item = (l: LinhaFeedback, i: number) => html`<li class="card" style="--i:${Math.min(i, 8)}">
   <p class="cabeca"><strong class="${l.voto === 'boa' ? 'boa' : 'ruim'}">${l.voto === 'boa' ? '▲ Boa' : '▼ Ruim'}</strong>
     <time datetime="${l.criado_em}">${quando.format(new Date(l.criado_em))}</time><span>${TELAS[l.tela] ?? l.tela}</span>${l.modelo && html`<span>${l.modelo}</span>`}</p>
   ${l.problema && html`<p><b>${rotuloProblema(l.problema)}</b></p>`}
@@ -131,46 +163,73 @@ function secaoFeedback(s: Secao<Feedbacks>, f: Filtros): Html {
     ${totalNoPeriodo > resumo.length && aviso(`Boas, ruins e problemas contam só os ${n(resumo.length)} feedbacks mais recentes.`)}
     ${problemas.size > 0 && tabela('Problemas apontados', [...problemas].sort((a, b) => b[1] - a[1]).map(([p, q]) => [rotuloProblema(p), q]))}
     <form action="/admin" method="get"><input type="hidden" name="dias" value="${f.dias}">
-      <label>Voto <select name="voto">${opcao('', 'Todos', f.voto)}${opcao('boa', 'Boa resposta', f.voto)}${opcao('ruim', 'Resposta ruim', f.voto)}</select></label>
-      <label>Tela <select name="tela">${opcao('', 'Todas', f.tela)}${Object.entries(TELAS).map(([v, r]) => opcao(v, r, f.tela))}</select></label>
-      <button>Filtrar</button></form>
+      <label>Voto <select class="input" name="voto">${opcao('', 'Todos', f.voto)}${opcao('boa', 'Boa resposta', f.voto)}${opcao('ruim', 'Resposta ruim', f.voto)}</select></label>
+      <label>Tela <select class="input" name="tela">${opcao('', 'Todas', f.tela)}${Object.entries(TELAS).map(([v, r]) => opcao(v, r, f.tela))}</select></label>
+      <button class="btn btn-primary">Filtrar</button></form>
     ${lista.length ? html`<ul class="lista">${lista.map(item)}</ul>` : html`<p>Nenhum feedback com estes filtros.</p>`}
     ${paginas > 1 && html`<nav class="paginas" aria-label="Páginas do feedback">
-      ${f.pagina > 1 && html`<a href="${endereco(f, { pagina: f.pagina - 1 })}">Mais recentes</a>`}
+      ${f.pagina > 1 && html`<a class="btn" href="${endereco(f, { pagina: f.pagina - 1 })}">Mais recentes</a>`}
       <span>Página ${f.pagina} de ${paginas}</span>
-      ${f.pagina < paginas && html`<a href="${endereco(f, { pagina: f.pagina + 1 })}">Mais antigos</a>`}</nav>`}`;
+      ${f.pagina < paginas && html`<a class="btn" href="${endereco(f, { pagina: f.pagina + 1 })}">Mais antigos</a>`}</nav>`}`;
 }
 
-/** Cores do Sabemos (src/index.css). As das barras foram conferidas nos dois fundos. */
+/** Só o que a folha do app não tem. Cores, raios, tempos e curvas vêm dos tokens dela (src/index.css, src/estilos/). */
 const ESTILO = new Html(`
-:root{color-scheme:light dark;--fundo:#f0eee6;--painel:#f8f7f2;--borda:#cfcfc7;--texto:#07110f;--suave:#4d5954;--acao:#236e5e;--barra:#008060;--boa:#206930;--ruim:#a02c18}
-@media(prefers-color-scheme:dark){:root{--fundo:#07110f;--painel:#0d1c17;--borda:#2c3834;--texto:#f0eee6;--suave:#9ca7a2;--acao:#b8ff4a;--barra:#6aa324;--boa:#8fdc78;--ruim:#ff9176}}
-*{box-sizing:border-box}body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.6 Manrope,Arial,system-ui,sans-serif}
-main{max-width:60rem;margin:auto;padding:1.5rem 1rem 4rem}h1{font:400 2.25rem/1.2 'Instrument Serif',Georgia,serif;margin:0}
-h2{font-size:1.25rem;margin:0 0 1rem}h3{font-size:1rem;margin:1.25rem 0 .5rem}section{background:var(--painel);border:1px solid var(--borda);padding:1.25rem;margin-top:1.25rem}
-a{color:var(--acao)}.topo{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;justify-content:space-between}
-.periodos{display:flex}.periodos a{border:1px solid var(--borda);padding:.5rem .9rem;text-decoration:none;margin-left:-1px}.periodos a[aria-current]{background:var(--acao);color:var(--fundo)}
-.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(8rem,1fr));gap:1rem;margin:0}.cartao{border-top:1px solid var(--borda);padding-top:.5rem}
-dt,.nota,time,.cabeca span{color:var(--suave);font-size:.875rem}dd{margin:0;font-size:2rem;font-weight:600;line-height:1.3}dd.nota{font-size:.875rem;font-weight:400}
-.grafico{display:grid;grid-template-columns:auto 1fr;gap:0 .5rem;margin:1rem 0 .5rem;color:var(--suave);font-size:.75rem;line-height:1rem;font-variant-numeric:tabular-nums}
-.eixo{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-.5rem 0}.area{display:flex;height:10rem;border-bottom:1px solid var(--borda);background:linear-gradient(var(--borda) 1px,transparent 1px)}
-.dia{flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 .5px}.dia i{width:100%;max-width:1.5rem;background:var(--barra);border-radius:4px 4px 0 0}.dia:hover i{opacity:.75}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:var(--motion-slow);animation-timing-function:var(--ease-emphasized)}
+:root[data-movimento="reduzido"]::view-transition-group(*),:root[data-movimento="reduzido"]::view-transition-old(*),:root[data-movimento="reduzido"]::view-transition-new(*){animation:none}
+main{max-width:64rem;margin:auto;padding:2.5rem 1rem 5rem}
+h1{font-size:2.75rem;line-height:1.1;margin:.75rem 0 .5rem}h2{font-size:1.35rem;margin-bottom:1rem}h3{font-size:1rem;margin:1.5rem 0 .5rem}
+main a:not(.btn,.periodos a){color:rgb(var(--eco-accent));text-decoration:underline;text-underline-offset:3px}
+.topo{text-shadow:0 1px 3px rgb(var(--eco-bg)/.9),0 0 14px rgb(var(--eco-bg)/.75);animation:eco-page-in var(--motion-slow) var(--ease-emphasized) backwards}
+.periodos{position:sticky;top:.75rem;z-index:5;display:flex;width:fit-content;margin:1.5rem 0 0;padding:.25rem;border:1px solid;border-radius:var(--raio-pilula,0);view-transition-name:periodos}
+.periodos a{position:relative;display:grid;place-items:center;min-height:2.75rem;padding:0 1.15rem;border-radius:inherit;font-weight:600;font-size:.9375rem;color:rgb(var(--slate-300));transition:color var(--motion-fast) var(--ease-standard),transform var(--motion-fast) var(--ease-standard)}
+.periodos a:hover{color:rgb(var(--slate-100))}.periodos a:active{transform:scale(.97)}.periodos a[aria-current]{color:rgb(var(--eco-on-action));text-shadow:none}
+.periodos i{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgb(var(--eco-action));view-transition-name:periodo}
+.painel{margin-top:1.25rem;padding:1.5rem;border-radius:var(--raio-janela,0);animation:eco-rise-in var(--motion-slow) var(--ease-emphasized) calc(var(--i)*70ms) backwards}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem;margin:0}.kpi dd{margin:0}
+.nota,time,.cabeca span{color:rgb(var(--slate-400));font-size:.875rem}p.nota{margin-top:1rem}
+.grafico{display:grid;grid-template-columns:auto 1fr;gap:0 .5rem;margin:1rem 0 .5rem;color:rgb(var(--slate-400));font-size:.75rem;line-height:1rem;font-variant-numeric:tabular-nums}
+.eixo{display:flex;flex-direction:column;justify-content:space-between;text-align:right;margin:-.5rem 0}
+.area{display:flex;height:11rem;border-bottom:1px solid var(--glass-line,rgb(var(--eco-border)));background:linear-gradient(var(--glass-line,rgb(var(--eco-border))) 1px,transparent 1px)}
+.dia{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;padding:0 .5px}
+.dia i{width:100%;max-width:1.5rem;background:rgb(var(--eco-accent));border-radius:4px 4px 0 0;transform-origin:bottom;animation:crescer-alto 620ms var(--ease-emphasized) calc(180ms + var(--p)*260ms) backwards;transition:opacity var(--motion-fast) var(--ease-standard)}
+.area:hover i{opacity:.45}.area .dia:hover i{opacity:1}
+.balao{display:none;position:absolute;bottom:calc(100% + .4rem);left:50%;z-index:2;transform:translateX(calc(var(--p)*-100%));width:max-content;padding:.4rem .7rem;border:1px solid var(--glass-rim,rgb(var(--eco-border)));border-radius:var(--raio-controle,0);background:rgb(var(--eco-panel));color:rgb(var(--slate-100));font-weight:500;text-shadow:none;pointer-events:none}
+.dia:hover .balao{display:block;animation:eco-fade-in var(--motion-fast) var(--ease-standard)}
 .datas{grid-column:2;position:relative;height:1.5rem}.datas span{position:absolute;top:.4rem;transform:translateX(-50%)}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;font-weight:400;padding:.35rem 0;border-bottom:1px solid var(--borda);overflow-wrap:anywhere}td,thead th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
-.colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:0 2rem}summary{cursor:pointer;padding:.35rem 0;color:var(--acao)}
-progress{width:100%;height:.5rem;margin-top:1rem;accent-color:var(--barra)}form{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin:1.25rem 0}
-select,button{font:inherit;padding:.4rem .7rem;border:1px solid var(--suave);background:var(--painel);color:var(--texto)}button{background:var(--acao);border-color:var(--acao);color:var(--fundo);cursor:pointer}
-.lista{list-style:none;margin:0;padding:0}.lista li{border-top:1px solid var(--borda);padding:1rem 0}.lista p{margin:.25rem 0}.cabeca{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:baseline}
-.texto{white-space:pre-wrap;overflow-wrap:anywhere}.boa{color:var(--boa)}.ruim{color:var(--ruim)}.aviso{border-left:3px solid var(--ruim);padding:.25rem .75rem;margin:1rem 0}.paginas{display:flex;gap:1rem}
-:focus-visible{outline:2px solid var(--acao);outline-offset:2px}`);
+@keyframes crescer-alto{from{transform:scaleY(0)}}@keyframes crescer-largo{from{transform:scaleX(0)}}
+main table{width:100%;border-collapse:collapse;font-size:.9375rem}main :is(th,td){padding:.5rem 0;text-align:left;font-weight:400;border-bottom:1px solid var(--glass-line,rgb(var(--eco-border)));overflow-wrap:anywhere}
+main :is(td,thead th:not(:first-child)){text-align:right;font-variant-numeric:tabular-nums}main td{color:rgb(var(--slate-100));font-weight:600}
+.barras tr{position:relative;transition:background-color var(--motion-fast) var(--ease-standard)}.barras tr:hover{background:rgb(var(--hover)/.05)}
+.barras th::after{content:'';position:absolute;left:0;bottom:-1px;height:2px;width:calc(var(--v)*100%);border-radius:2px;background:rgb(var(--eco-accent));transform-origin:left;animation:crescer-largo 620ms var(--ease-emphasized) calc(220ms + var(--i)*45ms) backwards}
+.colunas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(16rem,100%),1fr));gap:0 2rem}
+summary{cursor:pointer;color:rgb(var(--eco-accent));list-style:none}summary::-webkit-details-marker{display:none}
+summary::before{content:'›';display:inline-block;width:1rem;transition:transform var(--motion-base) var(--ease-emphasized)}details[open]>summary::before{transform:rotate(90deg) translate(.1rem,.2rem)}
+.medidor{height:.5rem;margin-top:1.25rem;border-radius:var(--raio-pilula,0);background:rgb(var(--hover)/.12);overflow:hidden}
+.medidor i{display:block;height:100%;min-width:2px;border-radius:inherit;background:rgb(var(--eco-accent));transform-origin:left;animation:crescer-largo 620ms var(--ease-emphasized) 300ms backwards}
+form{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;margin:1.5rem 0}label{display:grid;gap:.25rem;font-size:.875rem;color:rgb(var(--slate-400))}select.input{width:auto}
+.lista{display:grid;gap:.75rem;margin:0;padding:0;list-style:none}.lista li{animation:eco-rise-in 320ms var(--ease-emphasized) calc(260ms + var(--i)*45ms) backwards}.lista p{margin:.25rem 0}
+.cabeca{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:baseline}.texto{white-space:pre-wrap;overflow-wrap:anywhere}
+.boa{color:rgb(var(--success))}.ruim{color:rgb(var(--error))}.paginas{display:flex;gap:1rem;align-items:center;margin-top:1.25rem}
+@media(max-width:639px){h1{font-size:2.25rem}.painel{padding:1.1rem}.periodos{width:auto}.periodos a{flex:1;padding:0 .5rem}}
+@media(forced-colors:active){.dia i,.barras th::after,.medidor i{background:CanvasText}}`);
 
-export function paginaAdmin({ filtros, visitas, feedback, cortesia, agora }: DadosAdmin): string {
-  return `<!doctype html>${html`<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Painel do Sabemos</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>${ESTILO}</style></head><body><main>
-<header class="topo"><div><h1>Painel do Sabemos</h1><span class="nota">Lido em ${quando.format(agora)}. <a href="/">Abrir o Sabemos</a></span></div>
-<nav class="periodos" aria-label="Período">${PERIODOS.map((d) => html`<a href="${endereco(filtros, { dias: d })}"${d === filtros.dias && html` aria-current="page"`}>${d} dias</a>`)}</nav></header>
-<section aria-labelledby="t-visitas"><h2 id="t-visitas">Visitas</h2>${secaoVisitas(visitas)}</section>
-<section aria-labelledby="t-feedback"><h2 id="t-feedback">Feedback do UFSCão</h2>${secaoFeedback(feedback, filtros)}</section>
-<section aria-labelledby="t-cortesia"><h2 id="t-cortesia">Cortesia do UFSCão</h2>${secaoCortesia(cortesia)}</section>
+const secao = (id: string, titulo: string, i: number, conteudo: Html) =>
+  html`<section class="card painel" data-glass="janela" data-sobre-vidro style="--i:${i}" aria-labelledby="t-${id}"><h2 id="t-${id}">${titulo}</h2>${conteudo}</section>`;
+
+/** O `<html>` já nasce no Cristal, com a aparência de partida do app; o script troca pelo que a pessoa escolheu. */
+export function paginaAdmin({ filtros, visitas, uso, feedback, cortesia, moldura, agora }: DadosAdmin): string {
+  const inicio = new Date(agora.getTime() - (filtros.dias - 1) * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return `<!doctype html>${html`<html lang="pt-BR" data-look="glass" data-tema="escuro" data-contraste="padrao" data-tamanho="medio" data-efeitos="maximo" data-movimento="padrao"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel do Sabemos</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><script>${new Html(moldura.script)}</script>
+${moldura.folhas.map((f) => html`<link rel="stylesheet" href="${f}">`)}<style>${ESTILO}</style></head><body>
+<div class="cristal-papel" aria-hidden="true" data-repouso="true">${new Html(PAPEL_DE_PAREDE)}</div><main>
+<header class="topo"><span class="eco-sobretitulo">Só para o dono</span><h1>Painel do <span class="eco-destaque">Sabemos</span></h1><p class="nota">Lido em ${quando.format(agora)}. <a href="/">Abrir o Sabemos</a></p></header>
+<nav class="periodos" data-glass="denso" aria-label="Período">${PERIODOS.map((d) => html`<a href="${endereco(filtros, { dias: d })}"${d === filtros.dias && html` aria-current="page"`}>${d === filtros.dias && html`<i></i>`}${d} dias</a>`)}</nav>
+${secao('visitas', 'Visitas', 0, secaoVisitas(visitas))}
+${secao('uso', 'Uso do Sabemos', 1, secaoUso(uso, inicio))}
+${secao('feedback', 'Feedback do UFSCão', 2, secaoFeedback(feedback, filtros))}
+${secao('cortesia', 'Cortesia do UFSCão', 3, secaoCortesia(cortesia))}
 </main></body></html>`.texto}`;
 }

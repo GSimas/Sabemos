@@ -10,11 +10,13 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { PERGUNTAS_POR_IP, tetoPerguntas } from '../netlify/functions/lib/cota-cortesia';
 import {
   paginaAdmin, PERIODOS, POR_PAGINA, TELAS,
-  type Cortesia, type Feedbacks, type Filtros, type LinhaFeedback, type ResumoFeedback, type Secao, type Visitas,
+  type Cortesia, type Feedbacks, type Moldura, type Filtros, type LinhaFeedback, type ResumoFeedback, type Secao, type Uso, type Visitas,
 } from './admin-pagina';
 
 /** Sem uma destas, a seção que depende dela diz o que falta; sem as do Access, nada abre. */
 export interface EnvAdmin {
+  /** Os arquivos do app: o painel usa a folha de estilos e o script de aparência do index.html. */
+  ASSETS?: { fetch(req: Request): Promise<Response> };
   /** Endereço da equipe no Access, que assina o token: https://<equipe>.cloudflareaccess.com */
   ACCESS_EQUIPE?: string;
   /** A etiqueta (AUD) da aplicação do Access que protege /admin. */
@@ -28,6 +30,7 @@ export interface EnvAdmin {
 }
 
 export interface CotaDaCortesia { resumo(limite: number): Promise<Omit<Cortesia, 'teto'>> }
+export interface ContadorDeUso { uso(desde: string): Promise<Uso> }
 
 const SITE = 'sabemos.gustavosimas.com';
 const DIA = 24 * 60 * 60 * 1000;
@@ -37,7 +40,7 @@ const CABECALHOS = {
   'content-type': 'text/html; charset=utf-8',
   // `no-transform` também impede o Cloudflare de injetar o Web Analytics: o painel não conta como visita.
   'cache-control': 'private, no-store, no-transform',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   'referrer-policy': 'same-origin',
   'x-robots-tag': 'noindex, nofollow',
 };
@@ -161,6 +164,30 @@ export async function lerFeedback(env: EnvAdmin, f: Filtros, agora: Date): Promi
   return { resumo: resumo.linhas, totalNoPeriodo: resumo.total, lista: lista.linhas, totalFiltrado: lista.total };
 }
 
+/**
+ * A aparência do app, tirada do index.html publicado: a folha de estilos (o nome dela muda a cada build) e o script
+ * que aplica tema, efeitos e movimento escolhidos nas Configurações antes da primeira pintura. Assim o painel segue o
+ * Cristal sem copiar nada. Sem o arquivo, a página abre com o estilo do navegador, e os dados continuam lá.
+ */
+export async function lerMoldura(req: Request, env: EnvAdmin): Promise<Moldura> {
+  try {
+    const pagina = await (await env.ASSETS!.fetch(new Request(new URL('/', req.url)))).text();
+    return {
+      folhas: [...pagina.matchAll(/<link rel="stylesheet"[^>]*? href="(\/assets\/[\w.-]+\.css)"/g)].map((m) => m[1]),
+      script: /<script>([\s\S]*?)<\/script>/.exec(pagina)?.[1] ?? '',
+    };
+  } catch (falha) {
+    console.error('/admin, aparência:', falha);
+    return { folhas: [], script: '' };
+  }
+}
+
+/** Só o script de aparência roda, reconhecido pelo próprio conteúdo: nada escrito por visitante passa por ele. */
+async function politica(script: string): Promise<string> {
+  const resumo = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script)));
+  return `${CABECALHOS['content-security-policy']}; script-src 'sha256-${btoa(String.fromCharCode(...resumo))}'`;
+}
+
 /** Uma fonte fora do ar ou sem segredo não derruba as outras: a seção dela diz o que houve. */
 async function secao<T>(faltam: (string | false)[], ler: () => Promise<T>): Promise<Secao<T>> {
   const ausentes = faltam.filter(Boolean);
@@ -173,7 +200,7 @@ async function secao<T>(faltam: (string | false)[], ler: () => Promise<T>): Prom
   }
 }
 
-export async function atenderAdmin(req: Request, env: EnvAdmin, cota: CotaDaCortesia, chaves?: JWTVerifyGetKey): Promise<Response> {
+export async function atenderAdmin(req: Request, env: EnvAdmin, cota: CotaDaCortesia, uso: ContadorDeUso, chaves?: JWTVerifyGetKey): Promise<Response> {
   if (!await autorizado(req, env, chaves)) {
     return new Response('Acesso restrito.', { status: 403, headers: { ...CABECALHOS, 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -181,10 +208,14 @@ export async function atenderAdmin(req: Request, env: EnvAdmin, cota: CotaDaCort
 
   const agora = new Date();
   const filtros = lerFiltros(new URL(req.url));
-  const [visitas, feedback, cortesia] = await Promise.all([
+  const [visitas, usoDoPeriodo, feedback, cortesia, moldura] = await Promise.all([
     secao([!env.CF_CONTA && 'CF_CONTA', !env.CF_ANALYTICS_TOKEN && 'CF_ANALYTICS_TOKEN'], () => lerVisitas(env, filtros.dias, agora)),
+    secao([], () => uso.uso(inicioDoPeriodo(filtros.dias, agora).toISOString().slice(0, 10))),
     secao([!env.INDICE_URL && 'INDICE_URL', !env.INDICE_CHAVE_SECRETA && 'INDICE_CHAVE_SECRETA'], () => lerFeedback(env, filtros, agora)),
     secao([], async () => ({ ...await cota.resumo(PERGUNTAS_POR_IP), teto: tetoPerguntas() })),
+    lerMoldura(req, env),
   ]);
-  return new Response(paginaAdmin({ filtros, visitas, feedback, cortesia, agora }), { headers: CABECALHOS });
+  return new Response(paginaAdmin({ filtros, visitas, uso: usoDoPeriodo, feedback, cortesia, moldura, agora }), {
+    headers: { ...CABECALHOS, 'content-security-policy': await politica(moldura.script) },
+  });
 }

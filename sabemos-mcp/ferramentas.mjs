@@ -13,13 +13,18 @@ import {
 /** Nada aqui grava: o cliente pode chamar sem pedir confirmação a cada vez. */
 const SOMENTE_LEITURA = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
-/** Um servidor novo, com todas as ferramentas, à espera de um transporte. */
-export function criarServidor({ McpServer, z }) {
+/**
+ * Um servidor novo, com todas as ferramentas, à espera de um transporte. `aoUsar` recebe o nome de cada
+ * ferramenta chamada: só o site o passa, para contar; o pacote npm não conta nada.
+ * @param {{ McpServer: any, z: any, aoUsar?: (ferramenta: string) => void }} opcoes
+ */
+export function criarServidor({ McpServer, z, aoUsar }) {
   const servidor = new McpServer({ name: 'sabemos', version: '0.5.0' });
 
   /** Registra uma ferramenta: JSON na saída, e a falha volta como texto, não como exceção morta. */
   function ferramenta(nome, descricao, esquema, executar) {
     servidor.registerTool(nome, { description: descricao, inputSchema: esquema, annotations: SOMENTE_LEITURA }, async (argumentos) => {
+      aoUsar?.(nome);
       try {
         return { content: [{ type: 'text', text: JSON.stringify(await executar(argumentos), null, 1) }] };
       } catch (e) {

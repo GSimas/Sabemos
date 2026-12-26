@@ -53,6 +53,9 @@ export function AvisoIA({ className }: { className?: string }) {
           <p className="text-sm leading-relaxed text-slate-300">
             Com chave própria, a pergunta e os trechos do acervo usados como contexto vão direto do seu navegador ao provedor escolhido; a chave fica só no seu navegador e não passa pelos servidores do Sabemos. Na cortesia, na síntese, na extração e na busca por significado, o pedido passa pelo servidor do Sabemos até o provedor indicado acima. Cada provedor trata os dados segundo a própria política.
           </p>
+          <p className="text-sm leading-relaxed text-slate-300">
+            O Sabemos também conta, em somas por dia, quantas telas são abertas, quantas perguntas são feitas, quantas falham e quantos arquivos são exportados. A contagem não guarda o texto das perguntas, os termos buscados, o endereço IP nem nada que identifique você.
+          </p>
         </section>
         <section className="space-y-3 border-t border-eco-border pt-5">
           <TituloSecao icone={TriangleAlert}>Limites</TituloSecao>

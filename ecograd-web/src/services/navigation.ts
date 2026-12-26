@@ -2,6 +2,7 @@ import { identidadeDocumento } from '../lib/navigation';
 import { create } from 'zustand';
 import { useSabemosStore } from '../stores/useSabemosStore';
 import { abaDoEndereco, analysisPage, applyContext, captureContext, CHAVE_ABA_AVANCADA, compatible, HISTORY_KEY, HISTORY_LIMIT, pageUrl, paginaCanonica, parsePage, readHistory, statePage, trimHistory, type AbaAvancada, type Page, type Position, type Visit } from '../lib/navigation';
+import { contar, type Detalhe } from '../lib/uso';
 
 export interface NavigationPort {
   hash(): string;
@@ -102,6 +103,8 @@ export function initializeNavigation(port?: NavigationPort) {
       const context = restored && compatible(visit, s) ? applyContext(s, visit.context) : {};
       useSabemosStore.setState({ ...context, apresentacaoVista: page !== 'inicio', ...(analysisPage(page) ? { rota: page } : {}) });
     } finally { applying = false; }
+    // Só o nome da página: quem ou o que o dossiê mostra não entra na contagem.
+    contar('tela', page === 'busca' && useSabemosStore.getState().buscaTermo ? 'dossie' : paginaCanonica(page) as Detalhe<'tela'>);
     // `restore: null` é visita nova: na mesma aba a rolagem volta ao topo; em outra, a aba fica onde estava.
     useNavigation.setState((n) => ({ page, restore: restored ? visit.position : null, revision: n.revision + 1, notice }));
     persist();

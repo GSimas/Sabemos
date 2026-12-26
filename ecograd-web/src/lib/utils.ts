@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { contarArquivo } from './uso';
 
 /** Combina classes Tailwind resolvendo conflitos. */
 export function cn(...inputs: ClassValue[]): string {
@@ -45,6 +46,7 @@ export function baixarArquivo(conteudo: BlobPart, nome: string, mime = 'text/csv
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  contarArquivo(nome);
 }
 
 /** Remove acentos e caixa para comparações de busca tolerantes. */

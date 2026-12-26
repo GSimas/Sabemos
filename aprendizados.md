@@ -1886,6 +1886,21 @@ Registro do que fomos descobrindo ao construir e manter o Sabemos (coleta Python
   quem escuta na porta antes de confiar na resposta.
 - **Aplicação "Painel do Sabemos" criada no Access** para `sabemos.gustavosimas.com/admin`, com código por e-mail e só para o dono; a
   etiqueta está em `ACCESS_AUD` (`wrangler.jsonc`). Apagar e recriar a aplicação muda a etiqueta, e o painel fecha até atualizá-la.
-- Em aberto: gravar os segredos `CF_ANALYTICS_TOKEN` e `INDICE_CHAVE_SECRETA` e publicar. A leitura real das visitas pelo Worker só se
-  confere depois disso.
+- **Publicado em 2026-12-26 (PR 46), com os segredos `CF_ANALYTICS_TOKEN` e `INDICE_CHAVE_SECRETA` gravados.** Conferido com o login do dono:
+  11 visitas e 17 páginas em 7 dias, iguais às do Cloudflare. `wrangler secret put` fora de `ecograd-web` pede `--name sabemos`.
 - Dependência direta nova: `jose` (já vinha com o SDK do MCP). Tabelas e migrations novas: nenhuma.
+
+## 2026-12-26 · Contadores anônimos e Cristal no painel `/admin` (segunda etapa)
+
+- **Somas no Durable Object, e não numa tabela do Supabase**, como estava previsto: a classe `CotaCortesia` já existia e soma sem corrida; a
+  instância `uso` guarda um registro por dia (`uso-AAAA-MM-DD`, UTC). Nada é apagado: são poucas dezenas de números por dia.
+- **`POST /api/uso` é público**, então só aceita a lista de `src/lib/uso.ts`, do próprio site e com limite por IP (não guardado). Mesmo assim
+  alguém pode inflar os números de propósito: servem de termômetro, não de auditoria. Ferramenta do MCP só o servidor conta.
+- **Evento novo entra em `src/lib/uso.ts`**; o Worker e o painel leem a mesma lista. Arquivo baixado conta em `baixarArquivo` e
+  `baixarDataUrl`: quem fizer download por fora deles fica sem contagem (o relatório fazia, e passou a usar `baixarArquivo`).
+- **O painel usa a folha de estilos do app**, achada no `index.html` publicado (o nome muda a cada build), e o script de aparência dele,
+  liberado na CSP pelo sha256. Se o `<head>` mudar de forma, o painel abre sem estilo: `tests/admin.test.ts` confere com o arquivo real.
+- **Navegador embutido com o painel oculto não serve para conferir animação**: a transição entre páginas (`@view-transition`) abortava com
+  "Page already revealed", e uma captura mostrou texto cinza que não existia. Num Chrome à parte, com clique real, ela roda em cerca de
+  430 ms nos três períodos e não aparece com movimento reduzido.
+- Dependências, tabelas e migrations novas: nenhuma.

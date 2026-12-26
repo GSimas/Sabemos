@@ -555,6 +555,9 @@ cota. As bases completas ficam fora (`public/.assetsignore`), porque o Workers r
 | `CF_ANALYTICS_TOKEN`, `INDICE_CHAVE_SECRETA` | segredos do Worker | painel `/admin`: token do Cloudflare só com *Account Analytics: Read* (visitas) e chave `sb_secret_…` do Supabase (feedback) |
 | `SUPABASE_DB_URL` ou `SUPABASE_SERVICE_ROLE_KEY` | só na carga, na sua máquina | reconstruir o índice. **Nunca** precisam existir no ambiente de build |
 
+O painel mostra também o uso do app em somas por dia (telas, perguntas ao UFSCão, erros, exportações e ferramentas do MCP). O app avisa
+`POST /api/uso`, que só aceita os eventos de `src/lib/uso.ts`, e o Durable Object `CotaCortesia`, na instância `uso`, guarda as somas.
+
 As duas `VITE_*` são **públicas por desenho** — o prefixo significa gravar o valor no bundle, e a
 chave é a publicável (`anon`), com RLS somente leitura e nenhuma tabela de escrita alcançável. Por
 isso o `netlify.toml` traz `SECRETS_SCAN_OMIT_KEYS` para as duas: sem isso o scanner de segredos da

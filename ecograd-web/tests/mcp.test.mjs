@@ -23,7 +23,8 @@ const URL_MCP = 'https://sabemos.teste/mcp';
 const pontos = [];
 let aceitar = true;
 const limite = { limit: async (p) => { pontos.push(p); return { success: aceitar }; } };
-const pedir = (opcoes) => atenderMcp(new Request(URL_MCP, opcoes), limite);
+const usadas = [];
+const pedir = (opcoes) => atenderMcp(new Request(URL_MCP, opcoes), limite, (nome) => usadas.push(nome));
 const postar = (corpo, cabecalhos = {}) => pedir({
   method: 'POST', body: corpo,
   headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'cf-connecting-ip': '192.0.2.7', ...cabecalhos },
@@ -64,5 +65,12 @@ assert.equal(demais.headers.get('retry-after'), '60');
 assert.equal(demais.headers.get('access-control-allow-origin'), '*', 'recusa sem CORS vira erro opaco no navegador');
 assert.equal(idas.length, 0);
 assert.equal((await pedir({ method: 'OPTIONS' })).status, 204);
+
+// Só chamada que chegou a uma ferramenta de verdade é contada, e só pelo nome.
+aceitar = true;
+usadas.length = 0;
+await postar(JSON.stringify(chamada(7)));
+await postar(JSON.stringify({ ...chamada(8), params: { name: 'inventada', arguments: {} } }));
+assert.deepEqual(usadas, [chamada(7).params.name]);
 
 console.log('mcp: conexão, ferramentas, somente leitura, corpo, lote e limite por IP ok');

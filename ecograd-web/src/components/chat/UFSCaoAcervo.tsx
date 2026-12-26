@@ -22,6 +22,7 @@ import {
   CHAVE_CONVERSA_ACERVO, TETO_APROFUNDAR,
   type Aprofundamento, type Turno as TurnoDaConversa,
 } from '@/lib/ufscao-acervo';
+import { contandoPergunta } from '@/lib/uso';
 import { baixarArquivo, formatarDuracao, formatarNumero } from '@/lib/utils';
 import {
   aprofundarTema, cotaCortesia, perguntarAoAcervo, prepararAprofundamento,
@@ -103,8 +104,8 @@ export function UFSCaoAcervo({ aoFechar, cheia = false, aoAlternarCheia }: { aoF
     controle.current = request;
     try {
       const turnos = (anterior ? conversa.slice(0, conversa.findIndex((r) => r.id === anterior.id)) : conversa).map((r) => ({ pergunta: r.pergunta, plano: r.plano, resposta: r.texto }));
-      const resposta = await perguntarAoAcervo(config, pergunta, turnos, setEtapa, setParcial, request.signal,
-        undefined, estado.data?.atualizado === false);
+      const resposta = await contandoPergunta(cortesia ? 'cortesia' : 'propria', request.signal, () => perguntarAoAcervo(
+        config, pergunta, turnos, setEtapa, setParcial, request.signal, undefined, estado.data?.atualizado === false));
       // O aprofundamento custou dezenas de chamadas e responde à mesma pergunta: continua no turno.
       setConversa((c) => (anterior ? c.map((x) => (x.id === anterior.id ? { ...resposta, id: x.id, aprofundamento: x.aprofundamento } : x)) : [...c, resposta]));
       setParcial('');
@@ -298,8 +299,8 @@ function Aprofundar({ resposta: r, indice, config, ocupado, turnos, aoAprofundar
     setEstado('lendo');
     setPreparo(null);
     setParcial('');
-    const { texto, modelo } = await aprofundarTema(ativa, r.pergunta, r.panorama!, pronto, turnos,
-      (feitos, lotes) => setProgresso({ feitos, lotes }), setParcial, request.signal);
+    const { texto, modelo } = await contandoPergunta('aprofundada', request.signal, () => aprofundarTema(ativa, r.pergunta, r.panorama!, pronto, turnos,
+      (feitos, lotes) => setProgresso({ feitos, lotes }), setParcial, request.signal));
     aoAprofundar({ texto, modelo, leitura: pronto.leitura, fontes: pronto.obras.map(({ numero, documentoId, titulo, ano, colecao, url }) => ({ numero, documentoId, titulo, ano, colecao, url })) });
     setParcial('');
   });
