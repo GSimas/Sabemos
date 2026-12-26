@@ -14,6 +14,7 @@
  */
 
 import { removerAcentos } from './stopwords';
+import { contarArquivo } from './uso';
 
 export type FormatoImagem = 'jpg' | 'png';
 
@@ -51,6 +52,7 @@ export function baixarDataUrl(dataUrl: string, nome: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+  contarArquivo(nome);
 }
 
 /**

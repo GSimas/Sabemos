@@ -3,6 +3,7 @@ import { herdadoDaTelaInicial, historicoEnviado, LIMITE_HISTORICO_CORTESIA, LIMI
 import { CHAVE_CONVERSA_ACERVO, turnosHerdados } from '../lib/ufscao-acervo';
 import { promptConsultor, type DossieConsultor } from '../lib/consultor-prompt';
 import { ehCortesia, lerConfigIA, validarConfigIA, type ConfigIA } from '../lib/provedores-ia';
+import { contandoPergunta } from '../lib/uso';
 import { conversarComIA } from './conversar-ia';
 import type { ChatMessage } from '../types';
 /** O que este servico precisa saber da conversa da tela inicial, sem importar o servico dela. */
@@ -21,7 +22,7 @@ async function responder(dossie:DossieConsultor,config:ConfigIA,historico:readon
  const enviado=historicoEnviado(historico,cortesia?LIMITE_HISTORICO_CORTESIA:undefined);
  let modelo:string|undefined;
  const mensagens=[...herdados,...enviado];
- const content=await conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia,mensagens),mensagens,onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);});
+ const content=await contandoPergunta(cortesia?'cortesia':'propria',signal,()=>conversarComIA(config,promptConsultor(dossie,pergunta,herdados.length/2,cortesia,mensagens),mensagens,onTexto,signal,'conversar',m=>{modelo=m;onModelo(m);}));
  return {role:'assistant',content,modelo};
 }
 /** BYOK: a chamada sai do navegador direto para o provedor escolhido pelo usuário. */

@@ -16,7 +16,7 @@ import {
 // — que fica na lateral de toda página — não os arrasta para o bundle inicial.
 const montador = () => import('@/services/relatorio');
 const geradorPdf = () => import('@/lib/relatorio-pdf');
-import { cn } from '@/lib/utils';
+import { baixarArquivo, cn } from '@/lib/utils';
 
 /** Caixa de marcação com a mesma aparência das listas do Sabemos. */
 function Item({ marcado, onToggle, titulo, descricao }: { marcado: boolean; onToggle: () => void; titulo: string; descricao: string }) {
@@ -112,14 +112,7 @@ export function ExportarRelatorio({ compacto = false, gatilho, abertaDeInicio = 
           )
         : await (await geradorPdf()).gerarPDF(relatorio, selecao.tema);
       if (request.signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = relatorio.arquivo;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      baixarArquivo(blob, relatorio.arquivo, blob.type);
       setPronto(relatorio.arquivo);
     } catch (e) {
       setErro(request.signal.aborted

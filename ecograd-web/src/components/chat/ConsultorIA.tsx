@@ -8,6 +8,7 @@ import { AcoesDaResposta } from './AcoesDaResposta';
 import { Habilidades } from './Habilidades';
 import { TextoDoUFSCao } from './TextoDoUFSCao';
 import { CHAVE_CONVERSA_ACERVO, turnosHerdados } from '@/lib/ufscao-acervo';
+import { contar } from '@/lib/uso';
 import { baixarArquivo } from '@/lib/utils';
 import { enviarMensagem, interromperConversa, limparConversa, refazerResposta } from '@/services/chat';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
@@ -125,6 +126,7 @@ export function ConsultorFlutuante({ acervo = false }: { acervo?: boolean }) {
   const abrir = () => {
     if (timerFechamento.current !== null) window.clearTimeout(timerFechamento.current);
     timerFechamento.current = null;
+    contar('tela', 'ufscao');
     setAbertoAgora(true);
     setPainelMontado(true);
     setAberto(true);

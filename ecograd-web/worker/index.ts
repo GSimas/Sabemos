@@ -21,6 +21,7 @@ import { usarLojaDaCortesia } from '../netlify/functions/lib/cota-cortesia';
 import { atenderAdmin, type EnvAdmin } from './admin';
 import type { CotaCortesia } from './cota';
 import { atenderMcp } from './mcp';
+import { atenderUso } from './uso';
 
 export { CotaCortesia } from './cota';
 
@@ -78,11 +79,15 @@ async function foraDosArquivos(req: Request, url: URL, env: Env): Promise<Respon
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    if (/^\/mcp\/?$/.test(url.pathname)) return comSeguranca(await atenderMcp(req, env.LIMITE_MCP));
+    const uso = env.COTA_CORTESIA.get(env.COTA_CORTESIA.idFromName('uso'));
+    // Contar nunca atrasa nem derruba a resposta.
+    const somar = (chave: string) => ctx.waitUntil(uso.contar(chave).catch((falha: unknown) => console.warn('uso:', falha)));
+    if (/^\/mcp\/?$/.test(url.pathname)) return comSeguranca(await atenderMcp(req, env.LIMITE_MCP, (nome) => somar(`mcp:${nome}`)));
     const cota = env.COTA_CORTESIA.get(env.COTA_CORTESIA.idFromName('cortesia'));
-    if (/^\/admin\/?$/.test(url.pathname)) return comSeguranca(await atenderAdmin(req, env, cota));
+    if (/^\/admin\/?$/.test(url.pathname)) return comSeguranca(await atenderAdmin(req, env, cota, uso));
+    if (url.pathname === '/api/uso') return comSeguranca(await atenderUso(req, env.LIMITE_MCP, somar));
     const rota = ROTA.exec(url.pathname);
     if (!rota) return foraDosArquivos(req, url, env);
     const funcao = FUNCOES[rota[1]];

@@ -36,7 +36,7 @@ function recusar(status: number, codigo: number, mensagem: string, cabecalhos: R
   );
 }
 
-async function responder(req: Request, limite: Pick<RateLimit, 'limit'>): Promise<Response> {
+async function responder(req: Request, limite: Pick<RateLimit, 'limit'>, aoUsar?: (ferramenta: string) => void): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204 });
   // Sem estado, não há fluxo para abrir por GET nem sessão para encerrar por DELETE.
   if (req.method !== 'POST') {
@@ -61,7 +61,7 @@ async function responder(req: Request, limite: Pick<RateLimit, 'limit'>): Promis
   });
   if (!success) return recusar(429, -32000, 'Pedidos demais deste endereço. Tente de novo em um minuto.', { 'Retry-After': '60' });
 
-  const servidor = criarServidor({ McpServer, z });
+  const servidor = criarServidor({ McpServer, z, aoUsar });
   const transporte = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await servidor.connect(transporte);
   try {
@@ -71,8 +71,9 @@ async function responder(req: Request, limite: Pick<RateLimit, 'limit'>): Promis
   }
 }
 
-export async function atenderMcp(req: Request, limite: Pick<RateLimit, 'limit'>): Promise<Response> {
-  const resposta = await responder(req, limite);
+/** `aoUsar` recebe só o nome da ferramenta chamada, para o contador anônimo do painel. */
+export async function atenderMcp(req: Request, limite: Pick<RateLimit, 'limit'>, aoUsar?: (ferramenta: string) => void): Promise<Response> {
+  const resposta = await responder(req, limite, aoUsar);
   for (const [nome, valor] of Object.entries(CORS)) resposta.headers.set(nome, valor);
   resposta.headers.set('Cache-Control', 'no-store');
   return resposta;
