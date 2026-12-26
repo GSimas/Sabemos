@@ -551,6 +551,8 @@ cota. As bases completas ficam fora (`public/.assetsignore`), porque o Workers r
 | `DEEPSEEK_API_KEY` | runtime das funções | síntese, ontologia e a cortesia do UFSCão |
 | `CORTESIA_TETO_PERGUNTAS`, `CORTESIA_SAL` | runtime das funções | teto global da cortesia (padrão 3.000) e sal do identificador de IP |
 | `GEMINI_API_KEY` | runtime das funções | o *embedding* da pergunta (o índice foi vetorizado com o `gemini-embedding-2`) |
+| `ACCESS_EQUIPE`, `ACCESS_AUD`, `CF_CONTA`, `INDICE_URL` | `vars` do `wrangler.jsonc` | painel do dono em `/admin`: quem assina o login, qual aplicação do Cloudflare Access o protege e de onde vêm os dados. Sem `ACCESS_AUD`, o painel recusa todo mundo |
+| `CF_ANALYTICS_TOKEN`, `INDICE_CHAVE_SECRETA` | segredos do Worker | painel `/admin`: token do Cloudflare só com *Account Analytics: Read* (visitas) e chave `sb_secret_…` do Supabase (feedback) |
 | `SUPABASE_DB_URL` ou `SUPABASE_SERVICE_ROLE_KEY` | só na carga, na sua máquina | reconstruir o índice. **Nunca** precisam existir no ambiente de build |
 
 As duas `VITE_*` são **públicas por desenho** — o prefixo significa gravar o valor no bundle, e a
